@@ -1,5 +1,17 @@
 import { todayRow, sleepSnapshot } from './derive.js';
-import { fmtSteps, fmtSleep, fmtBpm, fmtSpo2, fmtWeight, monthDay, todayKey } from './format.js';
+import {
+  fmtSteps,
+  fmtSleep,
+  fmtBpm,
+  fmtSpo2,
+  fmtWeight,
+  monthDay,
+  todayKey,
+  fmtClockRange,
+  fmtDurationShort,
+  fmtDistance,
+  fmtCalories
+} from './format.js';
 import { DEFAULT_TEMPLATE } from './store.js';
 
 export const FRESH_WINDOW_MS = 6 * 60 * 60 * 1000;
@@ -7,7 +19,6 @@ export const FRESH_WINDOW_MS = 6 * 60 * 60 * 1000;
 const isLiveHeart = (ble) =>
   !!ble && ble.connected === true && typeof ble.bpm === 'number' && ble.bpm > 0;
 
-/** 数据块里每个指标用到的占位符与文案 */
 const METRIC_KEYS = ['steps', 'sleep', 'heart', 'resting', 'spo2', 'weight'];
 
 const METRIC_LABEL = {
@@ -19,7 +30,33 @@ const METRIC_LABEL = {
   weight: '体重'
 };
 
-/** 高级模式的数据块：只包含已勾选且有值的指标 */
+/** 高级（详细）模式才会注入的字段，含中文标签 */
+const EXTRA_LABEL = {
+  sleepRange: '入睡-起床',
+  sleepSegments: '睡眠段数',
+  deep: '深睡',
+  light: '浅睡',
+  rem: 'REM',
+  awakeCount: '夜间清醒',
+  naps: '午睡',
+  distance: '距离',
+  calories: '总消耗',
+  activeCalories: '活动消耗',
+  floors: '爬楼层数',
+  exerciseMinutes: '运动时长',
+  hrv: 'HRV',
+  respiratoryRate: '呼吸频率',
+  bodyTemp: '体温',
+  bodyFat: '体脂率',
+  muscleMass: '肌肉量',
+  bloodPressure: '血压',
+  glucose: '血糖',
+  hydration: '饮水',
+  intake: '摄入热量',
+  vo2Max: '最大摄氧量'
+};
+
+/** 基础数据块（勾选的指标） */
 export const buildHealthBlock = (values) => {
   const lines = [];
 
@@ -32,10 +69,6 @@ export const buildHealthBlock = (values) => {
   return lines.join('\n');
 };
 
-/**
- * 逐个占位符求值：某个占位符没有值（未授权 / 未勾选 / 无数据）时，整行丢弃。
- * 全部行都被丢弃则返回 null。
- */
 export const renderTemplate = (template, values) => {
   const lines = String(template || '').split('\n');
   const kept = [];
@@ -113,31 +146,71 @@ const buildValues = (cache, inject, ble) => {
     values.weight = `${fmtWeight(row.weightKg)} kg`;
   }
 
-  return values;
+  return { values, row, sleep };
 };
 
-const HEALTH_MARK = '\u0000health\u0000';
+/** 详细模式的附加字段（不受勾选限制，全部可得数据都带上） */
+const buildExtra = (cache, row, sleep) => {
+  const extra = {};
+  const night = sleep.night;
 
-/** 高级模式：自由文本 + 数据块（{health} 指定插入位置，不写则追加到末尾） */
-const renderAdvanced = (template, values) => {
-  const block = buildHealthBlock(values);
-  const hasSlot = /\{health\}/.test(template);
-
-  const prepared = template.replace(/\{health\}/g, HEALTH_MARK);
-  let text = renderTemplate(prepared, values) || '';
-
-  text = text.split(HEALTH_MARK).join(block).trim();
-
-  if (!hasSlot && block) {
-    text = text ? `${text}\n${block}` : block;
+  if (night) {
+    const range = fmtClockRange(night.start, night.end);
+    if (range) extra.sleepRange = range;
+    if (night.segments > 1) extra.sleepSegments = `${night.segments} 段`;
+    if (night.deep) extra.deep = fmtDurationShort(night.deep);
+    if (night.light) extra.light = fmtDurationShort(night.light);
+    if (night.rem) extra.rem = fmtDurationShort(night.rem);
+    if (night.awakeCount > 0) extra.awakeCount = `${night.awakeCount} 次`;
   }
 
-  return text || null;
+  if (sleep.naps && sleep.naps.length) {
+    extra.naps = sleep.naps
+      .map((nap) => {
+        const range = fmtClockRange(nap.start, nap.end);
+        return `${range ? `${range} ` : ''}${fmtDurationShort(nap.minutes)}`;
+      })
+      .join('、');
+  }
+
+  if (row) {
+    const distance = fmtDistance(row.distanceMeters);
+    if (distance) extra.distance = distance;
+    const calories = fmtCalories(row.calories);
+    if (calories) extra.calories = calories;
+    if (row.activeCalories) extra.activeCalories = `${Math.round(row.activeCalories)} kcal`;
+    if (row.floors) extra.floors = `${Math.round(row.floors)} 层`;
+    if (row.exerciseMinutes) extra.exerciseMinutes = `${Math.round(row.exerciseMinutes)} 分钟`;
+    if (row.hrvMs) extra.hrv = `${Math.round(row.hrvMs)} ms`;
+    if (row.respiratoryRate) extra.respiratoryRate = `${row.respiratoryRate} 次/分`;
+    if (row.bodyTempC) extra.bodyTemp = `${row.bodyTempC} ℃`;
+    if (row.bodyFatPct) extra.bodyFat = `${row.bodyFatPct}%`;
+    if (row.leanMassKg) extra.muscleMass = `${row.leanMassKg} kg`;
+    if (row.systolic && row.diastolic) extra.bloodPressure = `${Math.round(row.systolic)}/${Math.round(row.diastolic)} mmHg`;
+    if (row.glucoseMmol) extra.glucose = `${row.glucoseMmol} mmol/L`;
+    if (row.hydrationMl) extra.hydration = `${Math.round(row.hydrationMl)} ml`;
+    if (row.intakeCalories) extra.intake = `${Math.round(row.intakeCalories)} kcal`;
+    if (row.vo2Max) extra.vo2Max = String(row.vo2Max);
+  }
+
+  return extra;
+};
+
+const buildDetailBlock = (extra) => {
+  const lines = [];
+
+  for (const key of Object.keys(extra)) {
+    const value = extra[key];
+    if (!value) continue;
+    lines.push(`- ${EXTRA_LABEL[key] || key}：${value}`);
+  }
+
+  return lines.length ? `【详细数据】\n${lines.join('\n')}` : '';
 };
 
 /**
- * 唯一求值入口：buildContext 与 previewContext 共用，避免两套逻辑漂移。
- * consumeRandom=false 时不吃随机数、且概率视为 1（预览用）。
+ * 唯一求值入口：buildContext 与 previewContext 共用。
+ * consumeRandom=false 时不吃随机数且概率按 1（预览用）。
  */
 export const evaluateContext = ({ cache, settings, ble, consumeRandom = true }) => {
   const inject = settings && settings.inject;
@@ -158,15 +231,24 @@ export const evaluateContext = ({ cache, settings, ble, consumeRandom = true }) 
 
   if (!fresh && !live) return { text: null, reason: 'no-data' };
 
-  const values = buildValues(cache, inject, ble);
-
+  const { values, row, sleep } = buildValues(cache, inject, ble);
   const metricKeys = Object.keys(values).filter((key) => key !== 'date' && key !== 'source');
+
   if (!metricKeys.length) return { text: null, reason: 'no-data' };
 
+  const detail = inject.detail === 'detailed';
+  const extra = detail ? buildExtra(cache, row, sleep) : {};
+  const detailBlock = detail ? buildDetailBlock(extra) : '';
+
+  const merged = { ...values, ...extra };
+  if (detailBlock) merged.health = detailBlock;
+
   const template = inject.template || DEFAULT_TEMPLATE;
-  const text = inject.mode === 'advanced'
-    ? renderAdvanced(template, values)
-    : renderTemplate(template, values);
+  let text = renderTemplate(template, merged) || '';
+
+  if (detailBlock && text.indexOf(detailBlock) === -1 && !/\{health\}/.test(template)) {
+    text = text ? `${text}\n${detailBlock}` : detailBlock;
+  }
 
   if (!text) return { text: null, reason: 'empty' };
 

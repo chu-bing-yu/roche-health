@@ -114,14 +114,14 @@ export const renderOverview = ({ cache, status, ble, busy }) => {
           max: 150,
           size: 132,
           stroke: 10,
-          caption: live ? heartZone(ble.bpm) : sleep.minutes === null ? '等待数据' : '昨夜睡眠',
+          caption: live ? heartZone(ble.bpm) : '今日均值',
           unit: 'bpm',
           tone: 'heart'
         })}
       </button>
 
       <div class="rh-grid">
-        <div class="rh-metric">
+        <div class="rh-metric" data-act="detail" data-value="steps">
           <div class="rh-metric-top">
             <span class="rh-metric-label">步数</span>
             <span class="rh-metric-ico">${icon('steps', { size: 16 })}</span>
@@ -132,7 +132,7 @@ export const renderOverview = ({ cache, status, ble, busy }) => {
           ${bar(progress(steps, stepsGoal))}
         </div>
 
-        <div class="rh-metric">
+        <div class="rh-metric" data-act="detail" data-value="sleep">
           <div class="rh-metric-top">
             <span class="rh-metric-label">昨夜睡眠</span>
             <span class="rh-metric-ico">${icon('sleep', { size: 16 })}</span>
@@ -144,7 +144,7 @@ export const renderOverview = ({ cache, status, ble, busy }) => {
           ${bar(progress(sleepMinutes, sleepGoal))}
         </div>
 
-        <div class="rh-metric">
+        <div class="rh-metric" data-act="detail" data-value="spo2">
           <div class="rh-metric-top">
             <span class="rh-metric-label">血氧</span>
             <span class="rh-metric-ico">${icon('spo2', { size: 16 })}</span>
@@ -154,7 +154,7 @@ export const renderOverview = ({ cache, status, ble, busy }) => {
           ${bar(progress(typeof spo2 === 'number' ? spo2 - 90 : null, 10))}
         </div>
 
-        <div class="rh-metric">
+        <div class="rh-metric" data-act="detail" data-value="weight">
           <div class="rh-metric-top">
             <span class="rh-metric-label">体重</span>
             <span class="rh-metric-ico">${icon('weight', { size: 16 })}</span>

@@ -15,11 +15,11 @@ export const DEFAULT_TEMPLATE = [
   '这些是设备同步来的客观数据。请在对话里自然地体现你注意到了对方今天的身体状态，不要逐条复述数字，不要编造这里没有给出的指标，也不要把它当成医疗诊断。'
 ].join('\n');
 
-export const INJECT_MODES = ['simple', 'advanced'];
+export const INJECT_DETAILS = ['basic', 'detailed'];
 
 export const DEFAULT_INJECT = {
   enabled: false,
-  mode: 'simple',
+  detail: 'basic',
   probability: 1,
   metrics: INJECT_METRICS.slice(),
   template: DEFAULT_TEMPLATE
@@ -30,10 +30,17 @@ export const DEFAULT_REMIND = {
   calendar: true
 };
 
+/** 角色能否代订闹钟 / 写日程 */
+export const DEFAULT_COMMANDS = {
+  alarm: true,
+  calendar: true
+};
+
 export const DEFAULT_SETTINGS = {
   theme: 'dark',
   inject: { ...DEFAULT_INJECT },
-  remind: { ...DEFAULT_REMIND }
+  remind: { ...DEFAULT_REMIND },
+  commands: { ...DEFAULT_COMMANDS }
 };
 
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
@@ -54,10 +61,19 @@ const normalizeInject = (raw) => {
 
   return {
     enabled: !!raw.enabled,
-    mode: INJECT_MODES.includes(raw.mode) ? raw.mode : DEFAULT_INJECT.mode,
+    detail: raw.detail === 'detailed' || raw.mode === 'advanced' ? 'detailed' : 'basic',
     probability: typeof raw.probability === 'number' ? clamp01(raw.probability) : DEFAULT_INJECT.probability,
     metrics,
     template: typeof raw.template === 'string' && raw.template.trim() ? raw.template : DEFAULT_TEMPLATE
+  };
+};
+
+const normalizeCommands = (raw) => {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_COMMANDS };
+
+  return {
+    alarm: raw.alarm !== false,
+    calendar: raw.calendar !== false
   };
 };
 
@@ -95,14 +111,16 @@ export const loadSettings = async (roche) => {
     return {
       theme: DEFAULT_SETTINGS.theme,
       inject: { ...DEFAULT_INJECT },
-      remind: { ...DEFAULT_REMIND }
+      remind: { ...DEFAULT_REMIND },
+      commands: { ...DEFAULT_COMMANDS }
     };
   }
 
   return {
     theme: ['dark', 'light', 'system'].includes(saved.theme) ? saved.theme : DEFAULT_SETTINGS.theme,
     inject: normalizeInject(saved.inject),
-    remind: normalizeRemind(saved.remind)
+    remind: normalizeRemind(saved.remind),
+    commands: normalizeCommands(saved.commands)
   };
 };
 
@@ -110,7 +128,8 @@ export const saveSettings = (roche, settings) =>
   safeSet(roche, SETTINGS_KEY, {
     theme: settings.theme,
     inject: normalizeInject(settings.inject),
-    remind: normalizeRemind(settings.remind)
+    remind: normalizeRemind(settings.remind),
+    commands: normalizeCommands(settings.commands)
   });
 
 export const loadCache = async (roche) => {

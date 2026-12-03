@@ -69,6 +69,7 @@ ${R}[data-theme="light"] {
 ${R} * { box-sizing: border-box; }
 
 ${R} .rh-app {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -76,6 +77,99 @@ ${R} .rh-app {
   width: 100%;
   max-width: 520px;
   margin: 0 auto;
+}
+
+/* 卡片详情弹层（绝对定位在 .rh-app 内，不使用 position:fixed） */
+${R} .rh-sheet-mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 8, 14, 0.55);
+  backdrop-filter: blur(2px);
+  animation: rh-fade 0.16s ease both;
+  z-index: 20;
+}
+${R} .rh-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 78%;
+  display: flex;
+  flex-direction: column;
+  background: var(--rh-bg-b);
+  border-radius: 22px 22px 0 0;
+  border-top: 1px solid var(--rh-border);
+  box-shadow: 0 -18px 40px rgba(4, 10, 18, 0.28);
+  animation: rh-sheet-up 0.22s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+  z-index: 21;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+${R} .rh-sheet-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px 10px;
+  font-size: 16px;
+  font-weight: 600;
+}
+${R} .rh-sheet-close {
+  border: 0;
+  background: var(--rh-track);
+  color: var(--rh-sub);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+${R} .rh-sheet-close:active { opacity: 0.6; }
+${R} .rh-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 18px 18px;
+}
+${R} .rh-sheet-sep {
+  margin: 16px 0 8px;
+  font-size: 11px;
+  color: var(--rh-sub);
+}
+${R} .rh-kv {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rh-border);
+  font-size: 13px;
+}
+${R} .rh-kv:last-child { border-bottom: 0; }
+${R} .rh-kv-label {
+  color: var(--rh-sub);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+${R} .rh-kv-label i {
+  font-style: normal;
+  font-size: 10px;
+  opacity: 0.7;
+}
+${R} .rh-kv-value {
+  color: var(--rh-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes rh-sheet-up {
+  from { transform: translateY(24px); opacity: 0.6; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes rh-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 ${R} .rh-top {
@@ -221,14 +315,19 @@ ${R} .rh-grid {
   grid-template-columns: 1fr 1fr;
   gap: 12px;
   margin-bottom: 12px;
-  align-items: start;
+  /* 同一行的两张卡等高，矮卡把进度条压到底，不留空洞 */
+  align-items: stretch;
 }
 ${R} .rh-metric {
   background: var(--rh-card);
   border: 1px solid var(--rh-border);
   border-radius: 18px;
   padding: 14px;
-  transition: transform 0.09s ease, background 0.16s ease;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  cursor: pointer;
+  transition: background 0.16s ease;
 }
 ${R} .rh-metric:active { background: var(--rh-card-strong); }
 ${R} .rh-metric-top { display: flex; align-items: center; justify-content: space-between; }
@@ -258,7 +357,7 @@ ${R} .rh-trend { font-variant-numeric: tabular-nums; }
 ${R} .rh-trend.up { color: var(--rh-green); }
 ${R} .rh-trend.down { color: var(--rh-pink); }
 ${R} .rh-trend.flat { color: var(--rh-sub); }
-${R} .rh-metric .rh-bar { margin-top: 9px; }
+${R} .rh-metric .rh-bar { margin-top: auto; padding-top: 10px; }
 
 ${R} .rh-bar { height: 4px; border-radius: 999px; background: var(--rh-track); overflow: hidden; }
 ${R} .rh-bar > i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--rh-blue), var(--rh-accent)); }
@@ -922,6 +1021,7 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
   var requestHealthPermissions = () => call("requestHealthPermissions", {}, "请求健康授权");
   var openHealthSettings = () => call("openHealthSettings", {}, "打开 Health Connect");
   var readDaily = (days = 7) => call("readDaily", { days }, "读取健康数据");
+  var requestCalendarPermission = () => call("requestCalendarPermission", {}, "申请日历权限");
   var setAlarm = (hour, minute, label) => call("setAlarm", { hour, minute, label }, "设置闹钟");
   var addCalendarEvent = (payload) => call("addCalendarEvent", payload, "写入日程");
 
@@ -940,10 +1040,9 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
     "体重：{weight}",
     "这些是设备同步来的客观数据。请在对话里自然地体现你注意到了对方今天的身体状态，不要逐条复述数字，不要编造这里没有给出的指标，也不要把它当成医疗诊断。"
   ].join("\n");
-  var INJECT_MODES = ["simple", "advanced"];
   var DEFAULT_INJECT = {
     enabled: false,
-    mode: "simple",
+    detail: "basic",
     probability: 1,
     metrics: INJECT_METRICS.slice(),
     template: DEFAULT_TEMPLATE
@@ -952,10 +1051,15 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
     notify: true,
     calendar: true
   };
+  var DEFAULT_COMMANDS = {
+    alarm: true,
+    calendar: true
+  };
   var DEFAULT_SETTINGS = {
     theme: "dark",
     inject: { ...DEFAULT_INJECT },
-    remind: { ...DEFAULT_REMIND }
+    remind: { ...DEFAULT_REMIND },
+    commands: { ...DEFAULT_COMMANDS }
   };
   var clamp01 = (value) => Math.min(1, Math.max(0, value));
   var normalizeInject = (raw) => {
@@ -968,10 +1072,17 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
     const metrics = Array.isArray(raw.metrics) ? raw.metrics.filter((item) => INJECT_METRICS.includes(item)) : INJECT_METRICS.slice();
     return {
       enabled: !!raw.enabled,
-      mode: INJECT_MODES.includes(raw.mode) ? raw.mode : DEFAULT_INJECT.mode,
+      detail: raw.detail === "detailed" || raw.mode === "advanced" ? "detailed" : "basic",
       probability: typeof raw.probability === "number" ? clamp01(raw.probability) : DEFAULT_INJECT.probability,
       metrics,
       template: typeof raw.template === "string" && raw.template.trim() ? raw.template : DEFAULT_TEMPLATE
+    };
+  };
+  var normalizeCommands = (raw) => {
+    if (!raw || typeof raw !== "object") return { ...DEFAULT_COMMANDS };
+    return {
+      alarm: raw.alarm !== false,
+      calendar: raw.calendar !== false
     };
   };
   var normalizeRemind = (raw) => {
@@ -1004,19 +1115,22 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
       return {
         theme: DEFAULT_SETTINGS.theme,
         inject: { ...DEFAULT_INJECT },
-        remind: { ...DEFAULT_REMIND }
+        remind: { ...DEFAULT_REMIND },
+        commands: { ...DEFAULT_COMMANDS }
       };
     }
     return {
       theme: ["dark", "light", "system"].includes(saved.theme) ? saved.theme : DEFAULT_SETTINGS.theme,
       inject: normalizeInject(saved.inject),
-      remind: normalizeRemind(saved.remind)
+      remind: normalizeRemind(saved.remind),
+      commands: normalizeCommands(saved.commands)
     };
   };
   var saveSettings = (roche, settings) => safeSet(roche, SETTINGS_KEY, {
     theme: settings.theme,
     inject: normalizeInject(settings.inject),
-    remind: normalizeRemind(settings.remind)
+    remind: normalizeRemind(settings.remind),
+    commands: normalizeCommands(settings.commands)
   });
   var loadCache = async (roche) => {
     const saved = await safeGet(roche, CACHE_KEY, null);
@@ -1585,14 +1699,14 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
       max: 150,
       size: 132,
       stroke: 10,
-      caption: live ? heartZone(ble.bpm) : sleep.minutes === null ? "等待数据" : "昨夜睡眠",
+      caption: live ? heartZone(ble.bpm) : "今日均值",
       unit: "bpm",
       tone: "heart"
     })}
       </button>
 
       <div class="rh-grid">
-        <div class="rh-metric">
+        <div class="rh-metric" data-act="detail" data-value="steps">
           <div class="rh-metric-top">
             <span class="rh-metric-label">步数</span>
             <span class="rh-metric-ico">${icon("steps", { size: 16 })}</span>
@@ -1603,7 +1717,7 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
           ${bar(progress(steps, stepsGoal))}
         </div>
 
-        <div class="rh-metric">
+        <div class="rh-metric" data-act="detail" data-value="sleep">
           <div class="rh-metric-top">
             <span class="rh-metric-label">昨夜睡眠</span>
             <span class="rh-metric-ico">${icon("sleep", { size: 16 })}</span>
@@ -1615,7 +1729,7 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
           ${bar(progress(sleepMinutes, sleepGoal))}
         </div>
 
-        <div class="rh-metric">
+        <div class="rh-metric" data-act="detail" data-value="spo2">
           <div class="rh-metric-top">
             <span class="rh-metric-label">血氧</span>
             <span class="rh-metric-ico">${icon("spo2", { size: 16 })}</span>
@@ -1625,7 +1739,7 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
           ${bar(progress(typeof spo2 === "number" ? spo2 - 90 : null, 10))}
         </div>
 
-        <div class="rh-metric">
+        <div class="rh-metric" data-act="detail" data-value="weight">
           <div class="rh-metric-top">
             <span class="rh-metric-label">体重</span>
             <span class="rh-metric-ico">${icon("weight", { size: 16 })}</span>
@@ -1909,8 +2023,8 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
       const gap = daysBetween(list[index - 1].startDate, list[index].startDate);
       if (gap && gap >= MIN_CYCLE && gap <= MAX_CYCLE) gaps.push(gap);
     }
-    const recent = gaps.slice(-6);
-    const avgCycle = recent.length ? Math.round(recent.reduce((sum, gap) => sum + gap, 0) / recent.length) : DEFAULT_CYCLE;
+    const recent2 = gaps.slice(-6);
+    const avgCycle = recent2.length ? Math.round(recent2.reduce((sum, gap) => sum + gap, 0) / recent2.length) : DEFAULT_CYCLE;
     const nextDate = parseKey(last.startDate);
     let nextStart = "";
     let daysUntil = null;
@@ -1962,6 +2076,7 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
     const stats2 = periodStats(period && period.records ? period.records : []);
     const formOpen = !!view.periodForm;
     const draft = view.periodDraft || { date: todayKeyOf(), days: 5 };
+    const countdown = stats2.daysUntil === null ? "暂无预测" : stats2.daysUntil >= 0 ? `距下次还有 ${stats2.daysUntil} 天` : `已推迟 ${Math.abs(stats2.daysUntil)} 天`;
     const summary = stats2.hasData ? `
       <div class="rh-row">
         <div class="rh-row-left">
@@ -1971,10 +2086,10 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
           </div>
         </div>
         <div class="rh-row-value">
-          ${stats2.daysUntil === null ? "—" : stats2.daysUntil >= 0 ? `${stats2.daysUntil}<span>天后</span>` : `推迟<span>${Math.abs(stats2.daysUntil)} 天</span>`}
+          <span>下次</span>${stats2.nextStart ? monthDay(stats2.nextStart) : "—"}
         </div>
       </div>
-      <div class="rh-note">平均周期 ${stats2.avgCycle} 天 · 下次预测 ${monthDay(stats2.nextStart)}</div>
+      <div class="rh-note">平均周期 ${stats2.avgCycle} 天 · ${countdown}</div>
     ` : '<div class="rh-empty">还没有记录。经期数据不上传，只能手动记。</div>';
     const form = formOpen ? `
       <div class="rh-period-form">
@@ -2087,23 +2202,29 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
   // src/chat.js
   var FRESH_WINDOW_MS = 6 * 60 * 60 * 1e3;
   var isLiveHeart = (ble) => !!ble && ble.connected === true && typeof ble.bpm === "number" && ble.bpm > 0;
-  var METRIC_KEYS = ["steps", "sleep", "heart", "resting", "spo2", "weight"];
-  var METRIC_LABEL = {
-    steps: "步数",
-    sleep: "睡眠",
-    heart: "心率",
-    resting: "静息心率",
-    spo2: "血氧",
-    weight: "体重"
-  };
-  var buildHealthBlock = (values) => {
-    const lines = [];
-    for (const key of METRIC_KEYS) {
-      const value = values[key];
-      if (!value) continue;
-      lines.push(`- ${METRIC_LABEL[key]}：${value}`);
-    }
-    return lines.join("\n");
+  var EXTRA_LABEL = {
+    sleepRange: "入睡-起床",
+    sleepSegments: "睡眠段数",
+    deep: "深睡",
+    light: "浅睡",
+    rem: "REM",
+    awakeCount: "夜间清醒",
+    naps: "午睡",
+    distance: "距离",
+    calories: "总消耗",
+    activeCalories: "活动消耗",
+    floors: "爬楼层数",
+    exerciseMinutes: "运动时长",
+    hrv: "HRV",
+    respiratoryRate: "呼吸频率",
+    bodyTemp: "体温",
+    bodyFat: "体脂率",
+    muscleMass: "肌肉量",
+    bloodPressure: "血压",
+    glucose: "血糖",
+    hydration: "饮水",
+    intake: "摄入热量",
+    vo2Max: "最大摄氧量"
   };
   var renderTemplate = (template, values) => {
     const lines = String(template || "").split("\n");
@@ -2163,20 +2284,56 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
     if (metrics.has("weight") && row2 && typeof row2.weightKg === "number") {
       values.weight = `${fmtWeight(row2.weightKg)} kg`;
     }
-    return values;
+    return { values, row: row2, sleep };
   };
-  var HEALTH_MARK = "\0health\0";
-  var renderAdvanced = (template, values) => {
-    const block = buildHealthBlock(values);
-    const hasSlot = /\{health\}/.test(template);
-    const prepared = template.replace(/\{health\}/g, HEALTH_MARK);
-    let text = renderTemplate(prepared, values) || "";
-    text = text.split(HEALTH_MARK).join(block).trim();
-    if (!hasSlot && block) {
-      text = text ? `${text}
-${block}` : block;
+  var buildExtra = (cache, row2, sleep) => {
+    const extra = {};
+    const night = sleep.night;
+    if (night) {
+      const range = fmtClockRange(night.start, night.end);
+      if (range) extra.sleepRange = range;
+      if (night.segments > 1) extra.sleepSegments = `${night.segments} 段`;
+      if (night.deep) extra.deep = fmtDurationShort(night.deep);
+      if (night.light) extra.light = fmtDurationShort(night.light);
+      if (night.rem) extra.rem = fmtDurationShort(night.rem);
+      if (night.awakeCount > 0) extra.awakeCount = `${night.awakeCount} 次`;
     }
-    return text || null;
+    if (sleep.naps && sleep.naps.length) {
+      extra.naps = sleep.naps.map((nap) => {
+        const range = fmtClockRange(nap.start, nap.end);
+        return `${range ? `${range} ` : ""}${fmtDurationShort(nap.minutes)}`;
+      }).join("、");
+    }
+    if (row2) {
+      const distance = fmtDistance(row2.distanceMeters);
+      if (distance) extra.distance = distance;
+      const calories = fmtCalories(row2.calories);
+      if (calories) extra.calories = calories;
+      if (row2.activeCalories) extra.activeCalories = `${Math.round(row2.activeCalories)} kcal`;
+      if (row2.floors) extra.floors = `${Math.round(row2.floors)} 层`;
+      if (row2.exerciseMinutes) extra.exerciseMinutes = `${Math.round(row2.exerciseMinutes)} 分钟`;
+      if (row2.hrvMs) extra.hrv = `${Math.round(row2.hrvMs)} ms`;
+      if (row2.respiratoryRate) extra.respiratoryRate = `${row2.respiratoryRate} 次/分`;
+      if (row2.bodyTempC) extra.bodyTemp = `${row2.bodyTempC} ℃`;
+      if (row2.bodyFatPct) extra.bodyFat = `${row2.bodyFatPct}%`;
+      if (row2.leanMassKg) extra.muscleMass = `${row2.leanMassKg} kg`;
+      if (row2.systolic && row2.diastolic) extra.bloodPressure = `${Math.round(row2.systolic)}/${Math.round(row2.diastolic)} mmHg`;
+      if (row2.glucoseMmol) extra.glucose = `${row2.glucoseMmol} mmol/L`;
+      if (row2.hydrationMl) extra.hydration = `${Math.round(row2.hydrationMl)} ml`;
+      if (row2.intakeCalories) extra.intake = `${Math.round(row2.intakeCalories)} kcal`;
+      if (row2.vo2Max) extra.vo2Max = String(row2.vo2Max);
+    }
+    return extra;
+  };
+  var buildDetailBlock = (extra) => {
+    const lines = [];
+    for (const key of Object.keys(extra)) {
+      const value = extra[key];
+      if (!value) continue;
+      lines.push(`- ${EXTRA_LABEL[key] || key}：${value}`);
+    }
+    return lines.length ? `【详细数据】
+${lines.join("\n")}` : "";
   };
   var evaluateContext = ({ cache, settings, ble, consumeRandom = true }) => {
     const inject = settings && settings.inject;
@@ -2191,11 +2348,20 @@ ${block}` : block;
     const live = isLiveHeart(ble);
     const fresh = cache && cache.fetchedAt && Date.now() - cache.fetchedAt <= FRESH_WINDOW_MS;
     if (!fresh && !live) return { text: null, reason: "no-data" };
-    const values = buildValues(cache, inject, ble);
+    const { values, row: row2, sleep } = buildValues(cache, inject, ble);
     const metricKeys = Object.keys(values).filter((key) => key !== "date" && key !== "source");
     if (!metricKeys.length) return { text: null, reason: "no-data" };
+    const detail = inject.detail === "detailed";
+    const extra = detail ? buildExtra(cache, row2, sleep) : {};
+    const detailBlock = detail ? buildDetailBlock(extra) : "";
+    const merged = { ...values, ...extra };
+    if (detailBlock) merged.health = detailBlock;
     const template = inject.template || DEFAULT_TEMPLATE;
-    const text = inject.mode === "advanced" ? renderAdvanced(template, values) : renderTemplate(template, values);
+    let text = renderTemplate(template, merged) || "";
+    if (detailBlock && text.indexOf(detailBlock) === -1 && !/\{health\}/.test(template)) {
+      text = text ? `${text}
+${detailBlock}` : detailBlock;
+    }
     if (!text) return { text: null, reason: "empty" };
     return { text, reason: "ok" };
   };
@@ -2211,7 +2377,7 @@ ${block}` : block;
   };
 
   // src/views/settings.js
-  var METRIC_LABEL2 = {
+  var METRIC_LABEL = {
     steps: "步数",
     sleep: "睡眠",
     heart: "心率",
@@ -2249,8 +2415,9 @@ ${block}` : block;
     const theme = settings.theme || "dark";
     const injectConfig = settings.inject || {};
     const inject = !!injectConfig.enabled;
-    const injectMode = injectConfig.mode === "advanced" ? "advanced" : "simple";
+    const injectDetail = injectConfig.detail === "detailed" ? "detailed" : "basic";
     const remind = settings.remind || DEFAULT_REMIND;
+    const commands = settings.commands || DEFAULT_COMMANDS;
     const preview = previewContext({ cache, settings, ble });
     const probabilityPercent = Math.round(
       (typeof injectConfig.probability === "number" ? injectConfig.probability : 1) * 100
@@ -2312,12 +2479,12 @@ ${block}` : block;
         </div>
 
         <div class="rh-sub">
-          <div class="rh-sub-label">注入模板模式</div>
+          <div class="rh-sub-label">注入内容</div>
           <div class="rh-seg">
-            <button class="rh-seg-item${injectMode === "simple" ? " is-on" : ""}" data-act="inject-mode" data-value="simple">简单</button>
-            <button class="rh-seg-item${injectMode === "advanced" ? " is-on" : ""}" data-act="inject-mode" data-value="advanced">高级</button>
+            <button class="rh-seg-item${injectDetail === "basic" ? " is-on" : ""}" data-act="inject-detail" data-value="basic">基本信息</button>
+            <button class="rh-seg-item${injectDetail === "detailed" ? " is-on" : ""}" data-act="inject-detail" data-value="detailed">详细信息</button>
           </div>
-          <div class="rh-note">${injectMode === "advanced" ? "高级模式下模板是你的自由文本；把 <code>{health}</code> 放在想插入数据的位置，不写就自动追加到末尾。" : "简单模式下每一行放一个占位符，对应指标没有数据时整行消失。"}</div>
+          <div class="rh-note">${injectDetail === "detailed" ? "详细信息会额外带上入睡/起床时间、深浅睡、清醒次数、午睡、距离、卡路里、HRV、血压、血糖等所有能读到的字段。" : "基本信息只带勾选的 6 项指标。"}</div>
         </div>
 
         <div class="rh-sub">
@@ -2332,7 +2499,7 @@ ${block}` : block;
           <div class="rh-perms">
             ${INJECT_METRICS.map((key) => {
       const on = injectMetrics.includes(key);
-      return `<button class="rh-perm rh-perm-toggle${on ? " is-on" : ""}" data-act="inject-metric" data-value="${key}">${METRIC_LABEL2[key]}</button>`;
+      return `<button class="rh-perm rh-perm-toggle${on ? " is-on" : ""}" data-act="inject-metric" data-value="${key}">${METRIC_LABEL[key]}</button>`;
     }).join("")}
           </div>
           <div class="rh-note">未勾选的指标不会进入上下文，即使模板里写了对应占位符。</div>
@@ -2344,7 +2511,7 @@ ${block}` : block;
       injectTemplate
     )}</textarea>
           <div class="rh-note">
-            ${injectMode === "advanced" ? "高级模式可用 {health} 插入数据块；也仍支持 {date} {steps} {sleep} {heart} {resting} {spo2} {weight} {source}。" : "可用占位符：{date} {steps} {sleep} {heart} {resting} {spo2} {weight} {source}。某项没有数据时，包含它的那一行会自动隐藏。"}
+            可用占位符：{date} {steps} {sleep} {heart} {resting} {spo2} {weight} {source}，详细信息模式还会补 {sleepRange} {deep} {light} {awakeCount} {naps} {distance} {calories} {hrv} 等。某项没有数据时，包含它的那一行会自动隐藏。
           </div>
           <div class="rh-actions">
             <button class="rh-btn" data-act="inject-reset">恢复默认模板</button>
@@ -2358,6 +2525,29 @@ ${block}` : block;
         </div>
 
         <div class="rh-note">最后读取：${fmtTime(cache && cache.fetchedAt)}；数据超过 6 小时后不再注入，避免角色用到过时信息。</div>
+      </div>
+
+      <div class="rh-card">
+        <div class="rh-section-title">角色能力</div>
+        <div class="rh-row" style="border-bottom:0;padding:0">
+          <div class="rh-row-left">
+            <div>
+              <div class="rh-row-title">代订闹钟</div>
+              <div class="rh-row-desc">角色说「7 点叫我」时会真的写进系统闹钟</div>
+            </div>
+          </div>
+          <button class="rh-switch${commands.alarm ? " is-on" : ""}" data-act="command-alarm"><i></i></button>
+        </div>
+        <div class="rh-row" style="border-bottom:0;padding:0;margin-top:14px">
+          <div class="rh-row-left">
+            <div>
+              <div class="rh-row-title">写日程</div>
+              <div class="rh-row-desc">角色提到具体时间安排时写入系统日历</div>
+            </div>
+          </div>
+          <button class="rh-switch${commands.calendar ? " is-on" : ""}" data-act="command-calendar"><i></i></button>
+        </div>
+        <div class="rh-note">关闭后角色仍会正常回复，只是不会再真的去设闹钟或写日历。</div>
       </div>
 
       <div class="rh-card">
@@ -2568,6 +2758,114 @@ ${block}` : block;
       const ratio = Math.max(0.02, Math.min(1, (ble.bpm - 45) / (170 - 45)));
       arc.setAttribute("stroke-dasharray", `${(circumference * ratio).toFixed(2)} ${(circumference - circumference * ratio).toFixed(2)}`);
     }
+  };
+
+  // src/views/detail.js
+  var recent = (cache, days = 7) => cache && Array.isArray(cache.days) ? cache.days.slice(-days) : [];
+  var kv = (label, value, hint) => `
+  <div class="rh-kv">
+    <span class="rh-kv-label">${label}${hint ? `<i>${hint}</i>` : ""}</span>
+    <span class="rh-kv-value">${value || "—"}</span>
+  </div>
+`;
+  var trendList = (rows, picker, formatter) => {
+    if (!rows.length) return '<div class="rh-empty">还没有足够的数据</div>';
+    return rows.slice().reverse().map((row2) => {
+      const value = picker(row2);
+      return `
+        <div class="rh-kv">
+          <span class="rh-kv-label">${monthDay(row2.date)}</span>
+          <span class="rh-kv-value">${value === null || value === void 0 ? "—" : formatter(value)}</span>
+        </div>`;
+    }).join("");
+  };
+  var buildBody = (type, cache, ble) => {
+    const rows = recent(cache, 7);
+    const row2 = todayRow(cache) || {};
+    const sleep = sleepSnapshot(cache);
+    if (type === "steps") {
+      return `
+      ${kv("今日步数", row2.steps === void 0 ? "" : `${fmtSteps(row2.steps)} 步`)}
+      ${kv("距离", fmtDistance(row2.distanceMeters))}
+      ${kv("总消耗", fmtCalories(row2.calories))}
+      ${kv("活动消耗", row2.activeCalories ? `${Math.round(row2.activeCalories)} kcal` : "")}
+      ${kv("爬楼层数", row2.floors ? `${Math.round(row2.floors)} 层` : "")}
+      ${kv("运动时长", row2.exerciseMinutes ? `${Math.round(row2.exerciseMinutes)} 分钟` : "")}
+      <div class="rh-sheet-sep">最近 7 天</div>
+      ${trendList(rows, (item) => item.steps, (value) => `${fmtSteps(value)} 步`)}
+    `;
+    }
+    if (type === "sleep") {
+      const night = sleep.night;
+      const naps = sleep.naps || [];
+      return `
+      ${kv("夜睡时长", night ? fmtSleep(night.minutes) : "")}
+      ${kv("入睡 - 起床", night ? fmtClockRange(night.start, night.end) : "")}
+      ${kv("深睡", night && night.deep ? fmtDurationShort(night.deep) : "")}
+      ${kv("夜间清醒", night && night.awakeCount ? `${night.awakeCount} 次` : "")}
+      ${kv("睡眠段数", night && night.segments > 1 ? `${night.segments} 段` : "1 段")}
+      ${naps.length ? `<div class="rh-sheet-sep">午睡</div>${naps.map(
+        (nap) => kv(
+          fmtClockRange(nap.start, nap.end) || "午睡",
+          fmtDurationShort(nap.minutes)
+        )
+      ).join("")}` : ""}
+      <div class="rh-sheet-sep">最近 7 天</div>
+      ${trendList(rows, (item) => item.sleepMinutes, (value) => fmtSleep(value))}
+    `;
+    }
+    if (type === "heart") {
+      const live = ble && ble.connected && ble.bpm > 0;
+      const value = live ? ble.bpm : row2.heartAvg;
+      return `
+      ${kv(live ? "实时心率" : "今日均值", value ? `${fmtBpm(value)} bpm` : "")}
+      ${kv("区间", live ? heartZone(ble.bpm) : row2.heartMin && row2.heartMax ? `${fmtBpm(row2.heartMin)} - ${fmtBpm(row2.heartMax)} bpm` : "")}
+      ${kv("静息心率", cache && cache.restingHeartRate > 0 ? `${fmtBpm(cache.restingHeartRate)} bpm` : "")}
+      ${kv("HRV", row2.hrvMs ? `${Math.round(row2.hrvMs)} ms` : "")}
+      <div class="rh-sheet-sep">最近 7 天</div>
+      ${trendList(rows, (item) => item.heartAvg, (item) => `${fmtBpm(item)} bpm`)}
+    `;
+    }
+    if (type === "spo2") {
+      return `
+      ${kv("今日平均", row2.spo2 ? `${fmtSpo2(row2.spo2)}%` : "")}
+      ${kv("呼吸频率", row2.respiratoryRate ? `${row2.respiratoryRate} 次/分` : "")}
+      <div class="rh-sheet-sep">最近 7 天</div>
+      ${trendList(rows, (item) => item.spo2, (item) => `${fmtSpo2(item)}%`)}
+    `;
+    }
+    if (type === "weight") {
+      return `
+      ${kv("今日体重", row2.weightKg ? `${fmtWeight(row2.weightKg)} kg` : "")}
+      ${kv("体脂率", row2.bodyFatPct ? `${row2.bodyFatPct}%` : "")}
+      ${kv("瘦体重", row2.leanMassKg ? `${row2.leanMassKg} kg` : "")}
+      ${kv("基础代谢", row2.bmrKcal ? `${Math.round(row2.bmrKcal)} kcal` : "")}
+      ${kv("身高", cache && cache.heightCm ? `${cache.heightCm} cm` : "")}
+      <div class="rh-sheet-sep">最近 7 天</div>
+      ${trendList(rows, (item) => item.weightKg, (item) => `${fmtWeight(item)} kg`)}
+    `;
+    }
+    return '<div class="rh-empty">暂无详情</div>';
+  };
+  var TITLES = {
+    steps: "步数与活动",
+    sleep: "睡眠",
+    heart: "心率",
+    spo2: "血氧",
+    weight: "身体成分"
+  };
+  var renderDetail = ({ type, cache, ble }) => {
+    if (!type || !TITLES[type]) return "";
+    return `
+    <div class="rh-sheet-mask" data-act="close-detail"></div>
+    <section class="rh-sheet" role="dialog">
+      <div class="rh-sheet-head">
+        <span>${TITLES[type]}</span>
+        <button class="rh-sheet-close" data-act="close-detail" aria-label="关闭">${icon("close", { size: 18 })}</button>
+      </div>
+      <div class="rh-sheet-body">${buildBody(type, cache, ble)}</div>
+    </section>
+  `;
   };
 
   // src/exporter.js
@@ -2940,7 +3238,7 @@ ${block}` : block;
 
   // src/main.js
   var ROOT = "roche-plugin-roche-health";
-  var VERSION = true ? "0.5.0" : "0.0.0";
+  var VERSION = true ? "0.6.0" : "0.0.0";
   var COMMAND_PROMPT = [
     "【可执行的隐藏指令】",
     "当用户明确要求你定闹钟或安排日程时，除了正常回复，在回复最后单独加一行 HTML 注释（聊天界面不会显示）：",
@@ -2965,6 +3263,7 @@ ${block}` : block;
     range: 7,
     date: "",
     calendarMonth: currentMonth(),
+    detail: "",
     period: { records: [], notify: null, scheduled: null },
     periodForm: false,
     periodDraft: { date: "", days: 5 },
@@ -3065,6 +3364,7 @@ ${block}` : block;
     app.innerHTML = `
     <main class="rh-main">${banner}${viewHtml()}</main>
     ${dockHtml()}
+    ${renderDetail({ type: state.detail, cache: state.cache, ble: state.ble })}
   `;
     const nextMain = app.querySelector(".rh-main");
     if (nextMain) {
@@ -3365,10 +3665,30 @@ ${block}` : block;
         }
         await refresh();
         return;
-      case "inject-mode":
-        state.settings.inject.mode = value === "advanced" ? "advanced" : "simple";
+      case "detail":
+        state.detail = value || "";
+        render();
+        return;
+      case "close-detail":
+        state.detail = "";
+        render();
+        return;
+      case "inject-detail":
+        state.settings.inject.detail = value === "detailed" ? "detailed" : "basic";
         await saveSettings(state.roche, state.settings);
         render();
+        return;
+      case "command-alarm":
+        state.settings.commands.alarm = !state.settings.commands.alarm;
+        await saveSettings(state.roche, state.settings);
+        render();
+        toast(state.settings.commands.alarm ? "角色可以代订闹钟了" : "已关闭代订闹钟");
+        return;
+      case "command-calendar":
+        state.settings.commands.calendar = !state.settings.commands.calendar;
+        await saveSettings(state.roche, state.settings);
+        render();
+        toast(state.settings.commands.calendar ? "角色可以写日程了" : "已关闭写日程");
         return;
       case "remind-notify":
         state.settings.remind.notify = !state.settings.remind.notify;
@@ -3380,7 +3700,13 @@ ${block}` : block;
         state.settings.remind.calendar = !state.settings.remind.calendar;
         await saveSettings(state.roche, state.settings);
         render();
-        toast(state.settings.remind.calendar ? "已开启日历提醒" : "已关闭日历提醒");
+        if (state.settings.remind.calendar) {
+          requestCalendarPermission().catch(() => {
+          });
+          toast("已开启日历提醒");
+        } else {
+          toast("已关闭日历提醒");
+        }
         return;
       case "period-form":
         state.periodForm = !state.periodForm;
@@ -3391,8 +3717,13 @@ ${block}` : block;
         return;
       case "period-save": {
         const draft = state.periodDraft || {};
-        if (!parseKey(draft.date)) {
+        const startDate = parseKey(draft.date);
+        if (!startDate) {
           toast("请选择有效的开始日期");
+          return;
+        }
+        if (draft.date > todayKeyOf()) {
+          toast("开始日期不能晚于今天");
           return;
         }
         const days = Number(draft.days);
@@ -3560,15 +3891,25 @@ ${block}` : block;
     state.period = await loadPeriod(state.roche);
     setRoche(state.roche);
     configure({
-      runAlarm: (arg) => setAlarm(arg.hour, arg.minute, arg.label),
-      runCalendar: (arg) => addCalendarEvent({
-        title: arg.title,
-        begin: arg.begin,
-        end: arg.begin + (arg.allDay ? 24 * 60 * 60 * 1e3 : 60 * 60 * 1e3),
-        allDay: arg.allDay,
-        reminderMinutes: arg.reminderMinutes,
-        description: "由 Roche 健康根据聊天内容创建"
-      }),
+      runAlarm: (arg) => {
+        if (!state.settings.commands || !state.settings.commands.alarm) {
+          return Promise.resolve({ ok: false, reason: "disabled" });
+        }
+        return setAlarm(arg.hour, arg.minute, arg.label);
+      },
+      runCalendar: (arg) => {
+        if (!state.settings.commands || !state.settings.commands.calendar) {
+          return Promise.resolve({ ok: false, reason: "disabled" });
+        }
+        return addCalendarEvent({
+          title: arg.title,
+          begin: arg.begin,
+          end: arg.begin + (arg.allDay ? 24 * 60 * 60 * 1e3 : 60 * 60 * 1e3),
+          allDay: arg.allDay,
+          reminderMinutes: arg.reminderMinutes,
+          description: "由 Roche 健康根据聊天内容创建"
+        });
+      },
       toast
     });
     startCommandBridge();

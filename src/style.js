@@ -68,6 +68,7 @@ ${R}[data-theme="light"] {
 ${R} * { box-sizing: border-box; }
 
 ${R} .rh-app {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -75,6 +76,99 @@ ${R} .rh-app {
   width: 100%;
   max-width: 520px;
   margin: 0 auto;
+}
+
+/* 卡片详情弹层（绝对定位在 .rh-app 内，不使用 position:fixed） */
+${R} .rh-sheet-mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 8, 14, 0.55);
+  backdrop-filter: blur(2px);
+  animation: rh-fade 0.16s ease both;
+  z-index: 20;
+}
+${R} .rh-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 78%;
+  display: flex;
+  flex-direction: column;
+  background: var(--rh-bg-b);
+  border-radius: 22px 22px 0 0;
+  border-top: 1px solid var(--rh-border);
+  box-shadow: 0 -18px 40px rgba(4, 10, 18, 0.28);
+  animation: rh-sheet-up 0.22s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+  z-index: 21;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+${R} .rh-sheet-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px 10px;
+  font-size: 16px;
+  font-weight: 600;
+}
+${R} .rh-sheet-close {
+  border: 0;
+  background: var(--rh-track);
+  color: var(--rh-sub);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+${R} .rh-sheet-close:active { opacity: 0.6; }
+${R} .rh-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 18px 18px;
+}
+${R} .rh-sheet-sep {
+  margin: 16px 0 8px;
+  font-size: 11px;
+  color: var(--rh-sub);
+}
+${R} .rh-kv {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rh-border);
+  font-size: 13px;
+}
+${R} .rh-kv:last-child { border-bottom: 0; }
+${R} .rh-kv-label {
+  color: var(--rh-sub);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+${R} .rh-kv-label i {
+  font-style: normal;
+  font-size: 10px;
+  opacity: 0.7;
+}
+${R} .rh-kv-value {
+  color: var(--rh-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes rh-sheet-up {
+  from { transform: translateY(24px); opacity: 0.6; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes rh-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 ${R} .rh-top {
@@ -220,14 +314,19 @@ ${R} .rh-grid {
   grid-template-columns: 1fr 1fr;
   gap: 12px;
   margin-bottom: 12px;
-  align-items: start;
+  /* 同一行的两张卡等高，矮卡把进度条压到底，不留空洞 */
+  align-items: stretch;
 }
 ${R} .rh-metric {
   background: var(--rh-card);
   border: 1px solid var(--rh-border);
   border-radius: 18px;
   padding: 14px;
-  transition: transform 0.09s ease, background 0.16s ease;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  cursor: pointer;
+  transition: background 0.16s ease;
 }
 ${R} .rh-metric:active { background: var(--rh-card-strong); }
 ${R} .rh-metric-top { display: flex; align-items: center; justify-content: space-between; }
@@ -257,7 +356,7 @@ ${R} .rh-trend { font-variant-numeric: tabular-nums; }
 ${R} .rh-trend.up { color: var(--rh-green); }
 ${R} .rh-trend.down { color: var(--rh-pink); }
 ${R} .rh-trend.flat { color: var(--rh-sub); }
-${R} .rh-metric .rh-bar { margin-top: 9px; }
+${R} .rh-metric .rh-bar { margin-top: auto; padding-top: 10px; }
 
 ${R} .rh-bar { height: 4px; border-radius: 999px; background: var(--rh-track); overflow: hidden; }
 ${R} .rh-bar > i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--rh-blue), var(--rh-accent)); }

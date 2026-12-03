@@ -256,6 +256,16 @@ try {
   const toggleCount = await client.evaluate("document.querySelectorAll('.rh-perm-toggle').length");
   check('注入指标可多选', toggleCount === 6, `${toggleCount} 项`);
 
+  const commandToggle = await client.evaluate(
+    "!!document.querySelector('[data-act=\"command-alarm\"]') && !!document.querySelector('[data-act=\"command-calendar\"]')"
+  );
+  check('设置页有角色能力开关', commandToggle === true);
+
+  check(
+    '关闭再打开代订闹钟',
+    (await tap(client, '[data-act="command-alarm"]')) && (await tap(client, '[data-act="command-alarm"]'))
+  );
+
   const permRatio = await client.evaluate(
     "(function(){var list=document.querySelectorAll('.rh-row-value');for(var i=0;i<list.length;i++){var t=(list[i].textContent||'').trim();if(/^\\d+\\/\\d+$/.test(t))return t}return ''})()"
   );
@@ -283,18 +293,18 @@ try {
   );
   check('注入预览有内容', previewSimple.length > 0 && previewSimple.indexOf('健康概况') >= 0, previewSimple.slice(0, 24));
 
-  check('切换到高级模式', await tap(client, '[data-act="inject-mode"][data-value="advanced"]'));
-  const advancedOn = await client.evaluate(
-    "!!document.querySelector('.rh-seg-item.is-on[data-value=\"advanced\"]')"
+  check('切换到详细信息', await tap(client, '[data-act="inject-detail"][data-value="detailed"]'));
+  const detailedOn = await client.evaluate(
+    "!!document.querySelector('.rh-seg-item.is-on[data-value=\"detailed\"]')"
   );
-  check('高级模式已选中', advancedOn === true);
+  check('详细信息已选中', detailedOn === true);
 
-  const previewAdvanced = await client.evaluate(
+  const previewDetailed = await client.evaluate(
     "(function(){var el=document.querySelector('.rh-preview');return el?el.textContent.trim():''})()"
   );
-  check('高级模式预览含数据块', previewAdvanced.indexOf('- 步数') >= 0, previewAdvanced.slice(0, 32));
+  check('详细模式预览含扩展字段', previewDetailed.indexOf('详细数据') >= 0, previewDetailed.slice(-40));
 
-  check('切回简单模式', await tap(client, '[data-act="inject-mode"][data-value="simple"]'));
+  check('切回基本信息', await tap(client, '[data-act="inject-detail"][data-value="basic"]'));
 
   // 概率 0 → 一律不注入
   await client.evaluate(
@@ -374,6 +384,19 @@ try {
     "window.__previewState.calls.filter(function(c){return c.indexOf('readDaily')===0}).length"
   );
   check('手动刷新触发 readDaily', readCountAfter > readCountBefore, `${readCountBefore} -> ${readCountAfter}`);
+
+  check('点击步数卡打开详情', await tap(client, '.rh-metric[data-value="steps"]'));
+  const sheetOpen = await waitFor(client, "!!document.querySelector('.rh-sheet')", 3000);
+  check('卡片详情弹层渲染', !!sheetOpen);
+
+  const sheetHasDetail = await client.evaluate(
+    "(function(){var el=document.querySelector('.rh-sheet');return el?el.textContent.indexOf('爬楼层数')>=0:false})()"
+  );
+  check('详情含扩展字段', sheetHasDetail === true);
+
+  check('关闭详情弹层', await tap(client, '.rh-sheet-close'));
+  const sheetClosed = await client.evaluate("!!document.querySelector('.rh-sheet')");
+  check('详情弹层已关闭', sheetClosed === false);
 
   check('点击心率卡进入实时页', await tap(client, '[data-act="open-live"]'));
   const liveRendered = await waitFor(client, "!!document.querySelector('.rh-live')", 6000);

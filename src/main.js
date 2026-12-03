@@ -16,6 +16,7 @@ import { renderTrends } from './views/trends.js';
 import { renderRecords } from './views/records.js';
 import { renderSettings } from './views/settings.js';
 import { renderLive, applyLiveBpm } from './views/live.js';
+import { renderDetail } from './views/detail.js';
 import { buildContext } from './chat.js';
 import { exportCsv, exportJson } from './exporter.js';
 import * as bleBridge from './ble.js';
@@ -59,6 +60,7 @@ const state = {
   range: 7,
   date: '',
   calendarMonth: currentMonth(),
+  detail: '',
   period: { records: [], notify: null, scheduled: null },
   periodForm: false,
   periodDraft: { date: '', days: 5 },
@@ -179,6 +181,7 @@ const render = (options = {}) => {
   app.innerHTML = `
     <main class="rh-main">${banner}${viewHtml()}</main>
     ${dockHtml()}
+    ${renderDetail({ type: state.detail, cache: state.cache, ble: state.ble })}
   `;
 
   const nextMain = app.querySelector('.rh-main');
@@ -547,10 +550,34 @@ const onClick = async (event) => {
       await refresh();
       return;
 
-    case 'inject-mode':
-      state.settings.inject.mode = value === 'advanced' ? 'advanced' : 'simple';
+    case 'detail':
+      state.detail = value || '';
+      render();
+      return;
+
+    case 'close-detail':
+      state.detail = '';
+      render();
+      return;
+
+    case 'inject-detail':
+      state.settings.inject.detail = value === 'detailed' ? 'detailed' : 'basic';
       await saveSettings(state.roche, state.settings);
       render();
+      return;
+
+    case 'command-alarm':
+      state.settings.commands.alarm = !state.settings.commands.alarm;
+      await saveSettings(state.roche, state.settings);
+      render();
+      toast(state.settings.commands.alarm ? '角色可以代订闹钟了' : '已关闭代订闹钟');
+      return;
+
+    case 'command-calendar':
+      state.settings.commands.calendar = !state.settings.commands.calendar;
+      await saveSettings(state.roche, state.settings);
+      render();
+      toast(state.settings.commands.calendar ? '角色可以写日程了' : '已关闭写日程');
       return;
 
     case 'remind-notify':
@@ -564,7 +591,14 @@ const onClick = async (event) => {
       state.settings.remind.calendar = !state.settings.remind.calendar;
       await saveSettings(state.roche, state.settings);
       render();
-      toast(state.settings.remind.calendar ? '已开启日历提醒' : '已关闭日历提醒');
+
+      if (state.settings.remind.calendar) {
+        // 想静默写入就得先拿日历权限，否则每次都会弹系统界面
+        bridge.requestCalendarPermission().catch(() => {});
+        toast('已开启日历提醒');
+      } else {
+        toast('已关闭日历提醒');
+      }
       return;
 
     case 'period-form':
@@ -577,8 +611,16 @@ const onClick = async (event) => {
 
     case 'period-save': {
       const draft = state.periodDraft || {};
-      if (!periodStore.parseKey(draft.date)) {
+      const startDate = periodStore.parseKey(draft.date);
+
+      if (!startDate) {
         toast('请选择有效的开始日期');
+        return;
+      }
+
+      // 经期开始日不可能是未来，填未来会把预测顶到 40 多天后
+      if (draft.date > periodStore.todayKeyOf()) {
+        toast('开始日期不能晚于今天');
         return;
       }
 
@@ -779,16 +821,25 @@ const mount = async (container, roche) => {
 
   setCommandRoche(state.roche);
   configureCommands({
-    runAlarm: (arg) => bridge.setAlarm(arg.hour, arg.minute, arg.label),
-    runCalendar: (arg) =>
-      bridge.addCalendarEvent({
+    runAlarm: (arg) => {
+      if (!state.settings.commands || !state.settings.commands.alarm) {
+        return Promise.resolve({ ok: false, reason: 'disabled' });
+      }
+      return bridge.setAlarm(arg.hour, arg.minute, arg.label);
+    },
+    runCalendar: (arg) => {
+      if (!state.settings.commands || !state.settings.commands.calendar) {
+        return Promise.resolve({ ok: false, reason: 'disabled' });
+      }
+      return bridge.addCalendarEvent({
         title: arg.title,
         begin: arg.begin,
         end: arg.begin + (arg.allDay ? 24 * 60 * 60 * 1000 : 60 * 60 * 1000),
         allDay: arg.allDay,
         reminderMinutes: arg.reminderMinutes,
         description: '由 Roche 健康根据聊天内容创建'
-      }),
+      });
+    },
     toast
   });
   startCommandBridge();

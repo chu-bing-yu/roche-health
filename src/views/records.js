@@ -32,6 +32,12 @@ const periodCard = (period, view) => {
   const formOpen = !!view.periodForm;
   const draft = view.periodDraft || { date: todayKeyOf(), days: 5 };
 
+  const countdown = stats.daysUntil === null
+    ? '暂无预测'
+    : stats.daysUntil >= 0
+      ? `距下次还有 ${stats.daysUntil} 天`
+      : `已推迟 ${Math.abs(stats.daysUntil)} 天`;
+
   const summary = stats.hasData
     ? `
       <div class="rh-row">
@@ -42,16 +48,10 @@ const periodCard = (period, view) => {
           </div>
         </div>
         <div class="rh-row-value">
-          ${
-            stats.daysUntil === null
-              ? '—'
-              : stats.daysUntil >= 0
-                ? `${stats.daysUntil}<span>天后</span>`
-                : `推迟<span>${Math.abs(stats.daysUntil)} 天</span>`
-          }
+          <span>下次</span>${stats.nextStart ? monthDay(stats.nextStart) : '—'}
         </div>
       </div>
-      <div class="rh-note">平均周期 ${stats.avgCycle} 天 · 下次预测 ${monthDay(stats.nextStart)}</div>
+      <div class="rh-note">平均周期 ${stats.avgCycle} 天 · ${countdown}</div>
     `
     : '<div class="rh-empty">还没有记录。经期数据不上传，只能手动记。</div>';
 

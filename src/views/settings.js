@@ -1,6 +1,6 @@
 import { fmtTime } from '../format.js';
 import { icon } from '../icons.js';
-import { INJECT_METRICS, DEFAULT_TEMPLATE, DEFAULT_REMIND } from '../store.js';
+import { INJECT_METRICS, DEFAULT_TEMPLATE, DEFAULT_REMIND, DEFAULT_COMMANDS } from '../store.js';
 import { previewContext, REASON_TEXT } from '../chat.js';
 
 const METRIC_LABEL = {
@@ -52,8 +52,9 @@ export const renderSettings = ({ status, settings, cache, appVersion, ble }) => 
   const theme = settings.theme || 'dark';
   const injectConfig = settings.inject || {};
   const inject = !!injectConfig.enabled;
-  const injectMode = injectConfig.mode === 'advanced' ? 'advanced' : 'simple';
+  const injectDetail = injectConfig.detail === 'detailed' ? 'detailed' : 'basic';
   const remind = settings.remind || DEFAULT_REMIND;
+  const commands = settings.commands || DEFAULT_COMMANDS;
   const preview = previewContext({ cache, settings, ble });
   const probabilityPercent = Math.round(
     (typeof injectConfig.probability === 'number' ? injectConfig.probability : 1) * 100
@@ -118,15 +119,15 @@ export const renderSettings = ({ status, settings, cache, appVersion, ble }) => 
         </div>
 
         <div class="rh-sub">
-          <div class="rh-sub-label">注入模板模式</div>
+          <div class="rh-sub-label">注入内容</div>
           <div class="rh-seg">
-            <button class="rh-seg-item${injectMode === 'simple' ? ' is-on' : ''}" data-act="inject-mode" data-value="simple">简单</button>
-            <button class="rh-seg-item${injectMode === 'advanced' ? ' is-on' : ''}" data-act="inject-mode" data-value="advanced">高级</button>
+            <button class="rh-seg-item${injectDetail === 'basic' ? ' is-on' : ''}" data-act="inject-detail" data-value="basic">基本信息</button>
+            <button class="rh-seg-item${injectDetail === 'detailed' ? ' is-on' : ''}" data-act="inject-detail" data-value="detailed">详细信息</button>
           </div>
           <div class="rh-note">${
-            injectMode === 'advanced'
-              ? '高级模式下模板是你的自由文本；把 <code>{health}</code> 放在想插入数据的位置，不写就自动追加到末尾。'
-              : '简单模式下每一行放一个占位符，对应指标没有数据时整行消失。'
+            injectDetail === 'detailed'
+              ? '详细信息会额外带上入睡/起床时间、深浅睡、清醒次数、午睡、距离、卡路里、HRV、血压、血糖等所有能读到的字段。'
+              : '基本信息只带勾选的 6 项指标。'
           }</div>
         </div>
 
@@ -154,11 +155,7 @@ export const renderSettings = ({ status, settings, cache, appVersion, ble }) => 
             injectTemplate
           )}</textarea>
           <div class="rh-note">
-            ${
-              injectMode === 'advanced'
-                ? '高级模式可用 {health} 插入数据块；也仍支持 {date} {steps} {sleep} {heart} {resting} {spo2} {weight} {source}。'
-                : '可用占位符：{date} {steps} {sleep} {heart} {resting} {spo2} {weight} {source}。某项没有数据时，包含它的那一行会自动隐藏。'
-            }
+            可用占位符：{date} {steps} {sleep} {heart} {resting} {spo2} {weight} {source}，详细信息模式还会补 {sleepRange} {deep} {light} {awakeCount} {naps} {distance} {calories} {hrv} 等。某项没有数据时，包含它的那一行会自动隐藏。
           </div>
           <div class="rh-actions">
             <button class="rh-btn" data-act="inject-reset">恢复默认模板</button>
@@ -176,6 +173,29 @@ export const renderSettings = ({ status, settings, cache, appVersion, ble }) => 
         </div>
 
         <div class="rh-note">最后读取：${fmtTime(cache && cache.fetchedAt)}；数据超过 6 小时后不再注入，避免角色用到过时信息。</div>
+      </div>
+
+      <div class="rh-card">
+        <div class="rh-section-title">角色能力</div>
+        <div class="rh-row" style="border-bottom:0;padding:0">
+          <div class="rh-row-left">
+            <div>
+              <div class="rh-row-title">代订闹钟</div>
+              <div class="rh-row-desc">角色说「7 点叫我」时会真的写进系统闹钟</div>
+            </div>
+          </div>
+          <button class="rh-switch${commands.alarm ? ' is-on' : ''}" data-act="command-alarm"><i></i></button>
+        </div>
+        <div class="rh-row" style="border-bottom:0;padding:0;margin-top:14px">
+          <div class="rh-row-left">
+            <div>
+              <div class="rh-row-title">写日程</div>
+              <div class="rh-row-desc">角色提到具体时间安排时写入系统日历</div>
+            </div>
+          </div>
+          <button class="rh-switch${commands.calendar ? ' is-on' : ''}" data-act="command-calendar"><i></i></button>
+        </div>
+        <div class="rh-note">关闭后角色仍会正常回复，只是不会再真的去设闹钟或写日历。</div>
       </div>
 
       <div class="rh-card">
