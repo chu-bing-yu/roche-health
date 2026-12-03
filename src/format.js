@@ -92,6 +92,23 @@ export const fmtClock = (iso) => {
   return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 };
 
+/** 概览卡用的紧凑写法：9h33m / 45m / — */
+export const fmtSleepCompact = (minutes) => {
+  if (!isNum(minutes) || minutes <= 0) return '—';
+  const total = Math.round(minutes);
+  const hours = Math.floor(total / 60);
+  const rest = total % 60;
+  if (hours <= 0) return `${rest}m`;
+  return rest > 0 ? `${hours}h${rest}m` : `${hours}h`;
+};
+
+export const fmtClockRange = (startIso, endIso) => {
+  const start = fmtClock(startIso);
+  const end = fmtClock(endIso);
+  if (!start || !end) return '';
+  return `${start}–${end}`;
+};
+
 export const fmtDurationShort = (minutes) => {
   if (!isNum(minutes) || minutes <= 0) return '';
   const total = Math.round(minutes);

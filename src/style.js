@@ -215,7 +215,13 @@ ${R} .rh-ring-value { font-size: 30px; font-weight: 700; letter-spacing: -0.5px;
 ${R} .rh-ring-value span { font-size: 11px; color: var(--rh-sub); margin-left: 2px; font-weight: 500; }
 ${R} .rh-ring-caption { font-size: 11px; color: var(--rh-sub); }
 
-${R} .rh-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+${R} .rh-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+  align-items: start;
+}
 ${R} .rh-metric {
   background: var(--rh-card);
   border: 1px solid var(--rh-border);
@@ -227,7 +233,24 @@ ${R} .rh-metric:active { background: var(--rh-card-strong); }
 ${R} .rh-metric-top { display: flex; align-items: center; justify-content: space-between; }
 ${R} .rh-metric-label { font-size: 12px; color: var(--rh-sub); }
 ${R} .rh-metric-emoji { font-size: 13px; opacity: 0.85; }
-${R} .rh-metric-value { font-size: 26px; font-weight: 700; margin-top: 8px; letter-spacing: -0.4px; }
+${R} .rh-metric-value {
+  font-size: 26px;
+  font-weight: 700;
+  margin-top: 8px;
+  letter-spacing: -0.4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+${R} .rh-metric-sub {
+  margin-top: 5px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--rh-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 ${R} .rh-metric-value span { font-size: 11px; color: var(--rh-sub); margin-left: 3px; font-weight: 500; }
 ${R} .rh-metric-foot { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 11px; color: var(--rh-sub); }
 ${R} .rh-trend { font-variant-numeric: tabular-nums; }
@@ -455,7 +478,98 @@ ${R} .rh-updated {
   font-size: 10px;
   color: var(--rh-sub);
   opacity: 0.8;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  transition: opacity 0.12s ease;
 }
+${R} .rh-updated:active { opacity: 0.5; }
+
+${R} .rh-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+${R} .rh-refresh i {
+  font-style: normal;
+  font-size: 11px;
+  margin-left: 4px;
+  color: inherit;
+}
+${R} .rh-refresh { color: var(--rh-sub); }
+${R} .rh-refresh:active { opacity: 0.6; }
+
+/* 分段控件 */
+${R} .rh-seg {
+  display: flex;
+  gap: 6px;
+  background: var(--rh-track);
+  border-radius: 12px;
+  padding: 3px;
+}
+${R} .rh-seg-item {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--rh-sub);
+  font: inherit;
+  font-size: 12px;
+  padding: 7px 0;
+  border-radius: 10px;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+${R} .rh-seg-item.is-on {
+  background: var(--rh-card);
+  color: var(--rh-text);
+  font-weight: 600;
+}
+
+/* 注入预览 */
+${R} .rh-preview {
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--rh-border);
+  background: var(--rh-card-strong);
+  color: var(--rh-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 168px;
+  overflow: auto;
+}
+
+/* 经期表单 */
+${R} .rh-period-form {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+${R} .rh-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--rh-sub);
+}
+${R} .rh-field input {
+  flex: 0 0 55%;
+  border-radius: 10px;
+  border: 1px solid var(--rh-border);
+  background: var(--rh-card-strong);
+  color: var(--rh-text);
+  font: inherit;
+  font-size: 12px;
+  padding: 8px 10px;
+  outline: none;
+}
+${R} .rh-field input:focus { border-color: var(--rh-accent); }
 
 /* ---------- 实时心率页 ---------- */
 ${R} .rh-back {

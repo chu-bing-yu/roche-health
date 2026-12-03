@@ -82,6 +82,15 @@ export const openHealthSettings = () => call('openHealthSettings', {}, '打开 H
 
 export const readDaily = (days = 7) => call('readDaily', { days }, '读取健康数据');
 
+export const getSystemCapabilities = () => call('getSystemCapabilities', {}, '读取系统能力');
+
+export const requestCalendarPermission = () => call('requestCalendarPermission', {}, '申请日历权限');
+
+export const setAlarm = (hour, minute, label) =>
+  call('setAlarm', { hour, minute, label }, '设置闹钟');
+
+export const addCalendarEvent = (payload) => call('addCalendarEvent', payload, '写入日程');
+
 /** 用已有数据离线判断某个指标是否已授权（避免 UI 反复请求原生） */
 export const hasGranted = (grantedList, permission) =>
   Array.isArray(grantedList) && grantedList.some((item) => String(item).includes(permission));

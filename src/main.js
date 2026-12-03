@@ -19,10 +19,27 @@ import { renderLive, applyLiveBpm } from './views/live.js';
 import { buildContext } from './chat.js';
 import { exportCsv, exportJson } from './exporter.js';
 import * as bleBridge from './ble.js';
+import * as periodStore from './period.js';
+import {
+  configure as configureCommands,
+  setRoche as setCommandRoche,
+  noteConversation,
+  startCommandBridge,
+  stopCommandBridge
+} from './commandBridge.js';
 import { todayKey } from './format.js';
 
 const ROOT = 'roche-plugin-roche-health';
 const VERSION = typeof __VERSION__ === 'string' ? __VERSION__ : '0.0.0';
+
+/** 静态规则：教角色写隐藏标记（不占用每轮注入的概率名额） */
+const COMMAND_PROMPT = [
+  '【可执行的隐藏指令】',
+  '当用户明确要求你定闹钟或安排日程时，除了正常回复，在回复最后单独加一行 HTML 注释（聊天界面不会显示）：',
+  '定闹钟：<!-- rh:alarm:07:00|起床 -->',
+  '写日程：<!-- rh:calendar:2026-12-05 09:00|项目评审|30 -->（第三段是提前多少分钟提醒，可省略）',
+  '只在用户确实提出这类要求时使用，一次最多一条，不要在正文里解释这些注释。'
+].join('\n');
 const TICK_INTERVAL = 60 * 1000;
 const STALE_AFTER = 5 * 60 * 1000;
 
@@ -42,6 +59,10 @@ const state = {
   range: 7,
   date: '',
   calendarMonth: currentMonth(),
+  period: { records: [], notify: null, scheduled: null },
+  periodForm: false,
+  periodDraft: { date: '', days: 5 },
+  lastError: '',
   settings: { ...DEFAULT_SETTINGS },
   status: null,
   cache: null,
@@ -110,10 +131,16 @@ const viewHtml = () => {
       status: state.status,
       settings: state.settings,
       cache: state.cache,
-      appVersion: VERSION
+      appVersion: VERSION,
+      ble: state.ble
     });
   }
-  return renderOverview({ cache: state.cache, status: state.status, ble: state.ble });
+  return renderOverview({
+    cache: state.cache,
+    status: state.status,
+    ble: state.ble,
+    busy: state.loading
+  });
 };
 
 const dockHtml = () => {
@@ -191,6 +218,8 @@ const refresh = async () => {
     if (!state.date) state.date = latestDate();
   } catch (error) {
     state.error = error && error.message ? error.message : '读取失败';
+    // 失败保留旧缓存，只提示，不清屏
+    toast(state.error);
   } finally {
     state.loading = false;
     render();
@@ -307,6 +336,19 @@ const onInput = (event) => {
     state.settings.inject.template = el.value;
     scheduleSave();
   }
+
+  if (act === 'period-date') {
+    state.periodDraft = { ...state.periodDraft, date: el.value };
+    return;
+  }
+
+  if (act === 'period-days') {
+    const days = Number(el.value);
+    state.periodDraft = {
+      ...state.periodDraft,
+      days: Number.isFinite(days) && days > 0 ? Math.min(15, Math.round(days)) : 5
+    };
+  }
 };
 
 const tick = async () => {
@@ -323,6 +365,92 @@ const tick = async () => {
   if (Date.now() - fetchedAt < STALE_AFTER) return;
 
   await refresh();
+};
+
+const getLocalNotifications = () => {
+  const cap = typeof window !== 'undefined' ? window.Capacitor : null;
+  if (!cap || !cap.Plugins) return null;
+
+  const plugin = cap.Plugins.LocalNotifications;
+  return plugin && typeof plugin.schedule === 'function' ? plugin : null;
+};
+
+const notifyPeriod = async (stats) => {
+  const plugin = getLocalNotifications();
+  if (!plugin) return false;
+
+  try {
+    if (typeof plugin.checkPermissions === 'function') {
+      const current = await plugin.checkPermissions();
+      if (!current || current.display !== 'granted') {
+        const asked = await plugin.requestPermissions();
+        if (!asked || asked.display !== 'granted') return false;
+      }
+    }
+
+    await plugin.schedule({
+      notifications: [
+        {
+          id: 4201,
+          title: periodStore.REMIND_TEXT.title,
+          body: periodStore.remindBody(stats),
+          schedule: { at: new Date(Date.now() + 1500) }
+        }
+      ]
+    });
+
+    return true;
+  } catch (error) {
+    return false;
+  }
+};
+
+const schedulePeriodCalendar = async (stats) => {
+  const scheduled = state.period.scheduled;
+  if (scheduled && scheduled.cycleStart === stats.nextStart) return false;
+
+  const begin = new Date(`${stats.nextStart}T09:00:00`).getTime();
+  if (!Number.isFinite(begin) || begin <= 0) return false;
+
+  const result = await bridge
+    .addCalendarEvent({
+      title: '经期预计开始',
+      begin,
+      end: begin + 30 * 60 * 1000,
+      description: 'Roche 健康根据经期记录预测',
+      reminderMinutes: 1440
+    })
+    .catch(() => null);
+
+  if (!result || !result.ok) return false;
+
+  state.period.scheduled = { cycleStart: stats.nextStart, at: Date.now() };
+  await periodStore.savePeriod(state.roche, state.period);
+
+  return true;
+};
+
+const maybeRemindPeriod = async (force = false) => {
+  const remind = state.settings.remind || {};
+  if (!remind.notify && !remind.calendar) return;
+
+  const stats = periodStore.periodStats(state.period.records);
+  if (!stats.hasData) return;
+
+  const today = periodStore.todayKeyOf();
+
+  if (remind.notify && periodStore.shouldNotify(stats, state.period.notify, today)) {
+    const done = await notifyPeriod(stats);
+    if (done) {
+      state.period.notify = { date: today, cycleStart: stats.nextStart };
+      await periodStore.savePeriod(state.roche, state.period);
+    }
+  }
+
+  const calendarWindow = stats.daysUntil !== null && stats.daysUntil <= 7 && stats.daysUntil >= -3;
+  if (remind.calendar && (force || calendarWindow)) {
+    await schedulePeriodCalendar(stats);
+  }
 };
 
 const onClick = async (event) => {
@@ -418,6 +546,71 @@ const onClick = async (event) => {
       }
       await refresh();
       return;
+
+    case 'inject-mode':
+      state.settings.inject.mode = value === 'advanced' ? 'advanced' : 'simple';
+      await saveSettings(state.roche, state.settings);
+      render();
+      return;
+
+    case 'remind-notify':
+      state.settings.remind.notify = !state.settings.remind.notify;
+      await saveSettings(state.roche, state.settings);
+      render();
+      toast(state.settings.remind.notify ? '已开启本地通知' : '已关闭本地通知');
+      return;
+
+    case 'remind-calendar':
+      state.settings.remind.calendar = !state.settings.remind.calendar;
+      await saveSettings(state.roche, state.settings);
+      render();
+      toast(state.settings.remind.calendar ? '已开启日历提醒' : '已关闭日历提醒');
+      return;
+
+    case 'period-form':
+      state.periodForm = !state.periodForm;
+      if (state.periodForm && !state.periodDraft.date) {
+        state.periodDraft = { date: periodStore.todayKeyOf(), days: 5 };
+      }
+      render();
+      return;
+
+    case 'period-save': {
+      const draft = state.periodDraft || {};
+      if (!periodStore.parseKey(draft.date)) {
+        toast('请选择有效的开始日期');
+        return;
+      }
+
+      const days = Number(draft.days);
+      const record = {
+        startDate: draft.date,
+        days: Number.isFinite(days) && days > 0 ? Math.min(15, Math.round(days)) : 5
+      };
+
+      state.period.records = periodStore.upsertRecord(state.period.records, record);
+      state.period.scheduled = null;
+      await periodStore.savePeriod(state.roche, state.period);
+      state.periodForm = false;
+      render();
+      toast('已记录');
+      maybeRemindPeriod(true);
+      return;
+    }
+
+    case 'period-delete': {
+      const list = state.period.records || [];
+      if (!list.length) return;
+
+      const last = list[list.length - 1];
+      state.period.records = periodStore.removeRecord(list, last.startDate);
+      state.period.scheduled = null;
+      state.period.notify = null;
+      await periodStore.savePeriod(state.roche, state.period);
+      render();
+      toast('已删除最近一条');
+      return;
+    }
 
     case 'metric':
       state.metric = value;
@@ -581,11 +774,32 @@ const mount = async (container, roche) => {
   }
 
   await refreshBleState();
+
+  state.period = await periodStore.loadPeriod(state.roche);
+
+  setCommandRoche(state.roche);
+  configureCommands({
+    runAlarm: (arg) => bridge.setAlarm(arg.hour, arg.minute, arg.label),
+    runCalendar: (arg) =>
+      bridge.addCalendarEvent({
+        title: arg.title,
+        begin: arg.begin,
+        end: arg.begin + (arg.allDay ? 24 * 60 * 60 * 1000 : 60 * 60 * 1000),
+        allDay: arg.allDay,
+        reminderMinutes: arg.reminderMinutes,
+        description: '由 Roche 健康根据聊天内容创建'
+      }),
+    toast
+  });
+  startCommandBridge();
+
   render();
 
   if (state.status.available && state.status.allGranted) {
     await refresh();
   }
+
+  maybeRemindPeriod();
 
   if (state.timer) clearInterval(state.timer);
   state.timer = setInterval(tick, TICK_INTERVAL);
@@ -608,6 +822,8 @@ const unmount = (container) => {
     const query = window.matchMedia('(prefers-color-scheme: light)');
     if (query.removeEventListener) query.removeEventListener('change', state.onSchemeChange);
   }
+
+  stopCommandBridge();
 
   if (state.unsubscribeBle) {
     try {
@@ -667,8 +883,10 @@ const register = () => {
     ],
     chat: {
       scope: { conversationTypes: ['direct', 'group'] },
-      contextProvider: () => {
+      promptOnly: COMMAND_PROMPT,
+      contextProvider: (ctx) => {
         try {
+          noteConversation(ctx);
           return buildContext({ cache: state.cache, settings: state.settings, ble: state.ble });
         } catch (error) {
           return null;

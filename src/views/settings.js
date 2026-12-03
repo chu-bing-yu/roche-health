@@ -1,6 +1,7 @@
 import { fmtTime } from '../format.js';
 import { icon } from '../icons.js';
-import { INJECT_METRICS, DEFAULT_TEMPLATE } from '../store.js';
+import { INJECT_METRICS, DEFAULT_TEMPLATE, DEFAULT_REMIND } from '../store.js';
+import { previewContext, REASON_TEXT } from '../chat.js';
 
 const METRIC_LABEL = {
   steps: '步数',
@@ -47,10 +48,13 @@ const statusText = (status) => {
   return '已授权全部指标';
 };
 
-export const renderSettings = ({ status, settings, cache, appVersion }) => {
+export const renderSettings = ({ status, settings, cache, appVersion, ble }) => {
   const theme = settings.theme || 'dark';
   const injectConfig = settings.inject || {};
   const inject = !!injectConfig.enabled;
+  const injectMode = injectConfig.mode === 'advanced' ? 'advanced' : 'simple';
+  const remind = settings.remind || DEFAULT_REMIND;
+  const preview = previewContext({ cache, settings, ble });
   const probabilityPercent = Math.round(
     (typeof injectConfig.probability === 'number' ? injectConfig.probability : 1) * 100
   );
@@ -114,6 +118,19 @@ export const renderSettings = ({ status, settings, cache, appVersion }) => {
         </div>
 
         <div class="rh-sub">
+          <div class="rh-sub-label">注入模板模式</div>
+          <div class="rh-seg">
+            <button class="rh-seg-item${injectMode === 'simple' ? ' is-on' : ''}" data-act="inject-mode" data-value="simple">简单</button>
+            <button class="rh-seg-item${injectMode === 'advanced' ? ' is-on' : ''}" data-act="inject-mode" data-value="advanced">高级</button>
+          </div>
+          <div class="rh-note">${
+            injectMode === 'advanced'
+              ? '高级模式下模板是你的自由文本；把 <code>{health}</code> 放在想插入数据的位置，不写就自动追加到末尾。'
+              : '简单模式下每一行放一个占位符，对应指标没有数据时整行消失。'
+          }</div>
+        </div>
+
+        <div class="rh-sub">
           <div class="rh-sub-label">每轮命中概率 <b class="rh-prob-value">${probabilityPercent}%</b></div>
           <input class="rh-range" type="range" min="0" max="100" step="5"
             value="${probabilityPercent}" data-act="inject-probability" />
@@ -137,15 +154,51 @@ export const renderSettings = ({ status, settings, cache, appVersion }) => {
             injectTemplate
           )}</textarea>
           <div class="rh-note">
-            可用占位符：{date} {steps} {sleep} {heart} {resting} {spo2} {weight} {source}。
-            某项没有数据时，包含它的那一行会自动隐藏。
+            ${
+              injectMode === 'advanced'
+                ? '高级模式可用 {health} 插入数据块；也仍支持 {date} {steps} {sleep} {heart} {resting} {spo2} {weight} {source}。'
+                : '可用占位符：{date} {steps} {sleep} {heart} {resting} {spo2} {weight} {source}。某项没有数据时，包含它的那一行会自动隐藏。'
+            }
           </div>
           <div class="rh-actions">
             <button class="rh-btn" data-act="inject-reset">恢复默认模板</button>
           </div>
         </div>
 
+        <div class="rh-sub">
+          <div class="rh-sub-label">本轮会注入什么</div>
+          <pre class="rh-preview">${
+            preview.reason === 'ok'
+              ? escapeHtml(preview.text)
+              : escapeHtml(REASON_TEXT[preview.reason] || '当前不会注入')
+          }</pre>
+          <div class="rh-note">未勾选的指标会让对应整行消失，不是变成空值；删掉模板里的占位符只会让那行变成固定文案。</div>
+        </div>
+
         <div class="rh-note">最后读取：${fmtTime(cache && cache.fetchedAt)}；数据超过 6 小时后不再注入，避免角色用到过时信息。</div>
+      </div>
+
+      <div class="rh-card">
+        <div class="rh-section-title">经期提醒</div>
+        <div class="rh-row" style="border-bottom:0;padding:0">
+          <div class="rh-row-left">
+            <div>
+              <div class="rh-row-title">本地通知</div>
+              <div class="rh-row-desc">打开 App 时检查，临近预测日期弹一条</div>
+            </div>
+          </div>
+          <button class="rh-switch${remind.notify ? ' is-on' : ''}" data-act="remind-notify"><i></i></button>
+        </div>
+        <div class="rh-row" style="border-bottom:0;padding:0;margin-top:14px">
+          <div class="rh-row-left">
+            <div>
+              <div class="rh-row-title">写入系统日历</div>
+              <div class="rh-row-desc">提前一天与当天各一条日历提醒</div>
+            </div>
+          </div>
+          <button class="rh-switch${remind.calendar ? ' is-on' : ''}" data-act="remind-calendar"><i></i></button>
+        </div>
+        <div class="rh-note">两个开关都可以单独关掉，关掉后不会产生任何通知或日历事件。</div>
       </div>
 
       <div class="rh-card">

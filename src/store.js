@@ -15,16 +15,25 @@ export const DEFAULT_TEMPLATE = [
   '这些是设备同步来的客观数据。请在对话里自然地体现你注意到了对方今天的身体状态，不要逐条复述数字，不要编造这里没有给出的指标，也不要把它当成医疗诊断。'
 ].join('\n');
 
+export const INJECT_MODES = ['simple', 'advanced'];
+
 export const DEFAULT_INJECT = {
   enabled: false,
+  mode: 'simple',
   probability: 1,
   metrics: INJECT_METRICS.slice(),
   template: DEFAULT_TEMPLATE
 };
 
+export const DEFAULT_REMIND = {
+  notify: true,
+  calendar: true
+};
+
 export const DEFAULT_SETTINGS = {
   theme: 'dark',
-  inject: { ...DEFAULT_INJECT }
+  inject: { ...DEFAULT_INJECT },
+  remind: { ...DEFAULT_REMIND }
 };
 
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
@@ -45,9 +54,19 @@ const normalizeInject = (raw) => {
 
   return {
     enabled: !!raw.enabled,
+    mode: INJECT_MODES.includes(raw.mode) ? raw.mode : DEFAULT_INJECT.mode,
     probability: typeof raw.probability === 'number' ? clamp01(raw.probability) : DEFAULT_INJECT.probability,
     metrics,
     template: typeof raw.template === 'string' && raw.template.trim() ? raw.template : DEFAULT_TEMPLATE
+  };
+};
+
+const normalizeRemind = (raw) => {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_REMIND };
+
+  return {
+    notify: raw.notify !== false,
+    calendar: raw.calendar !== false
   };
 };
 
@@ -73,19 +92,25 @@ const safeSet = async (roche, key, value) => {
 export const loadSettings = async (roche) => {
   const saved = await safeGet(roche, SETTINGS_KEY, null);
   if (!saved || typeof saved !== 'object') {
-    return { theme: DEFAULT_SETTINGS.theme, inject: { ...DEFAULT_INJECT } };
+    return {
+      theme: DEFAULT_SETTINGS.theme,
+      inject: { ...DEFAULT_INJECT },
+      remind: { ...DEFAULT_REMIND }
+    };
   }
 
   return {
     theme: ['dark', 'light', 'system'].includes(saved.theme) ? saved.theme : DEFAULT_SETTINGS.theme,
-    inject: normalizeInject(saved.inject)
+    inject: normalizeInject(saved.inject),
+    remind: normalizeRemind(saved.remind)
   };
 };
 
 export const saveSettings = (roche, settings) =>
   safeSet(roche, SETTINGS_KEY, {
     theme: settings.theme,
-    inject: normalizeInject(settings.inject)
+    inject: normalizeInject(settings.inject),
+    remind: normalizeRemind(settings.remind)
   });
 
 export const loadCache = async (roche) => {

@@ -29,87 +29,156 @@ export const previousRow = (cache) => {
  * 返回 { minutes, date, isLastNight }
  */
 const EMPTY_SLEEP = {
-  minutes: null,
+  night: null,
+  naps: [],
+  total: null,
   date: '',
-  isLastNight: false,
-  start: '',
-  end: '',
-  deep: null,
-  light: null,
-  rem: null,
-  awake: null
+  isLastNight: false
 };
 
+const segOf = (raw) => {
+  if (!raw) return null;
+
+  const minutes = typeof raw.minutes === 'number' ? raw.minutes : null;
+  const start = raw.start || '';
+  const end = raw.end || '';
+
+  if (minutes === null && !start) return null;
+
+  return {
+    minutes: minutes || 0,
+    start,
+    end,
+    deep: typeof raw.deepMinutes === 'number' ? raw.deepMinutes : null,
+    awakeCount: typeof raw.awakeCount === 'number' ? raw.awakeCount : 0,
+    segments: typeof raw.segments === 'number' ? raw.segments : 1
+  };
+};
+
+const sumMinutes = (list) => list.reduce((sum, item) => sum + (item.minutes || 0), 0);
+
+/** 老 APK 只给按天首尾时，退回单段处理 */
+const fallbackNight = (startIso, endIso, minutes, deep) =>
+  minutes && minutes > 0
+    ? {
+        minutes,
+        start: startIso || '',
+        end: endIso || '',
+        deep: typeof deep === 'number' ? deep : null,
+        awakeCount: 0,
+        segments: 1
+      }
+    : null;
+
+const ageDaysOf = (iso) => {
+  if (!iso) return 99;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 99;
+  return (Date.now() - date.getTime()) / 86400000;
+};
+
+/**
+ * 睡眠快照：夜睡（最长合并段）+ 午睡（可多段）。
+ * 优先用原生 lastNight，其次按天分段，最后退回 0.4.0 的 lastSleep / 按天首尾。
+ */
 export const sleepSnapshot = (cache) => {
-  if (!cache) return { ...EMPTY_SLEEP };
+  if (!cache) return { ...EMPTY_SLEEP, naps: [] };
 
-  // 原生宽表直接给出「最近一次完整睡眠」，优先使用（能拿到分期）
-  const last = cache.lastSleep;
-  if (last && typeof last.totalMinutes === 'number' && last.totalMinutes > 0) {
-    const end = last.end ? new Date(last.end) : null;
-    const ageDays = end && !Number.isNaN(end.getTime())
-      ? (Date.now() - end.getTime()) / 86400000
-      : 99;
+  const lastNight = cache.lastNight;
+  if (lastNight && typeof lastNight.totalMinutes === 'number' && lastNight.totalMinutes > 0) {
+    const nights = segOf(lastNight) || fallbackNight(lastNight.start, lastNight.end, lastNight.totalMinutes, lastNight.deepMinutes);
+    const naps = Array.isArray(lastNight.naps)
+      ? lastNight.naps.map(segOf).filter((item) => item && item.minutes > 0)
+      : [];
 
-    if (ageDays <= 2) {
+    if (nights) {
       return {
-        minutes: last.totalMinutes,
-        date: end && !Number.isNaN(end.getTime()) ? keyOf(end) : '',
-        isLastNight: ageDays <= 1,
-        start: last.start || '',
-        end: last.end || '',
-        deep: typeof last.deepMinutes === 'number' ? last.deepMinutes : null,
-        light: typeof last.lightMinutes === 'number' ? last.lightMinutes : null,
-        rem: typeof last.remMinutes === 'number' ? last.remMinutes : null,
-        awake: typeof last.awakeMinutes === 'number' ? last.awakeMinutes : null
+        night: nights,
+        naps,
+        total: nights.minutes + sumMinutes(naps),
+        date: dateKeyOfIso(lastNight.end),
+        isLastNight: ageDaysOf(lastNight.end) <= 1
       };
     }
   }
 
-  if (!Array.isArray(cache.days) || !cache.days.length) {
-    return { ...EMPTY_SLEEP };
-  }
+  const rows = Array.isArray(cache.days) ? cache.days : [];
 
-  const rows = cache.days.slice();
-  const today = todayKey();
-  const todayRow = rows.find((row) => row && row.date === today);
+  // 有分段数据：按 12:00-18:00 归午睡，其余合并为夜睡
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const row = rows[index];
+    if (!row || !Array.isArray(row.sleepSessions) || !row.sleepSessions.length) continue;
 
-  if (todayRow && typeof todayRow.sleepMinutes === 'number' && todayRow.sleepMinutes > 0) {
+    const all = row.sleepSessions.map(segOf).filter((item) => item && item.minutes > 0);
+    if (!all.length) continue;
+
+    const naps = all.filter((item) => isNapSeg(item.start));
+    const nightSegs = all.filter((item) => !isNapSeg(item.start));
+
+    const night = nightSegs.length
+      ? {
+          minutes: sumMinutes(nightSegs),
+          start: nightSegs[0].start,
+          end: nightSegs[nightSegs.length - 1].end,
+          deep: nightSegs.reduce((sum, item) => sum + (item.deep || 0), 0) || null,
+          awakeCount: nightSegs.reduce((sum, item) => sum + (item.awakeCount || 0), 0),
+          segments: nightSegs.length
+        }
+      : null;
+
     return {
-      ...EMPTY_SLEEP,
-      minutes: todayRow.sleepMinutes,
-      date: today,
-      isLastNight: true,
-      start: todayRow.sleepStart || '',
-      end: todayRow.sleepEnd || '',
-      deep: typeof todayRow.sleepDeepMinutes === 'number' ? todayRow.sleepDeepMinutes : null
+      night,
+      naps,
+      total: sumMinutes(all),
+      date: row.date,
+      isLastNight: ageDaysOf(row.date) <= 1
     };
   }
 
+  // 0.4.0：单段 lastSleep
+  const last = cache.lastSleep;
+  if (last && typeof last.totalMinutes === 'number' && last.totalMinutes > 0 && ageDaysOf(last.end) <= 2) {
+    const night = fallbackNight(last.start, last.end, last.totalMinutes, last.deepMinutes);
+    return {
+      night,
+      naps: [],
+      total: night ? night.minutes : null,
+      date: dateKeyOfIso(last.end),
+      isLastNight: ageDaysOf(last.end) <= 1
+    };
+  }
+
+  // 最老：按天首尾
   for (let index = rows.length - 1; index >= 0; index -= 1) {
     const row = rows[index];
     if (!row || typeof row.sleepMinutes !== 'number' || row.sleepMinutes <= 0) continue;
+    if (ageDaysOf(row.date) > 2) break;
 
-    const value = parseKey(row.date);
-    if (!value) continue;
+    const night = fallbackNight(row.sleepStart, row.sleepEnd, row.sleepMinutes, row.sleepDeepMinutes);
 
-    const ageDays = Math.floor((Date.now() - value.getTime()) / 86400000);
-    if (ageDays <= 2) {
-      return {
-        ...EMPTY_SLEEP,
-        minutes: row.sleepMinutes,
-        date: row.date,
-        isLastNight: ageDays <= 1,
-        start: row.sleepStart || '',
-        end: row.sleepEnd || '',
-        deep: typeof row.sleepDeepMinutes === 'number' ? row.sleepDeepMinutes : null
-      };
-    }
-
-    break;
+    return {
+      night,
+      naps: [],
+      total: night ? night.minutes : null,
+      date: row.date,
+      isLastNight: ageDaysOf(row.date) <= 1
+    };
   }
 
-  return { ...EMPTY_SLEEP };
+  return { ...EMPTY_SLEEP, naps: [] };
+};
+
+const isNapSeg = (iso) => {
+  const date = iso ? new Date(iso) : null;
+  if (!date || Number.isNaN(date.getTime())) return false;
+  const hour = date.getHours();
+  return hour >= 12 && hour < 18;
+};
+
+const dateKeyOfIso = (iso) => {
+  const date = iso ? new Date(iso) : null;
+  if (!date || Number.isNaN(date.getTime())) return '';
+  return keyOf(date);
 };
 
 const keyOf = (date) =>

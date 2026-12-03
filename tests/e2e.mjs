@@ -229,6 +229,26 @@ try {
   const picked = await client.evaluate("!!document.querySelector('.rh-cal-cell.is-selected')");
   check('日期选中态生效', picked === true);
 
+  check('打开经期表单', await tap(client, '[data-act="period-form"]'));
+  await client.evaluate(
+    "(function(){var el=document.querySelector('[data-act=\"period-date\"]');if(!el)return false;el.value='2026-11-08';el.dispatchEvent(new Event('input',{bubbles:true}));return true})()"
+  );
+  check('保存经期记录', await tap(client, '[data-act="period-save"]'));
+  await sleep(700);
+
+  const periodCardText = await client.evaluate(
+    "(function(){var cards=document.querySelectorAll('.rh-card');for(var i=0;i<cards.length;i++){var t=cards[i].textContent||'';if(t.indexOf('平均周期')>=0)return t}return ''})()"
+  );
+  check('经期记录已保存并预测', periodCardText.indexOf('平均周期') >= 0, periodCardText.slice(0, 40));
+
+  const notified = await client.evaluate('window.__previewNotifications.length');
+  check('临近经期弹出本地通知', notified >= 1, `${notified} 条`);
+
+  const calendarWritten = await client.evaluate(
+    "window.__previewState.calls.indexOf('addCalendarEvent')>=0"
+  );
+  check('临近经期写入系统日历', calendarWritten === true);
+
   check('点击 Dock「设置」', await tap(client, '[data-act="nav"][data-value="settings"]'));
   const permCount = await client.evaluate("document.querySelectorAll('.rh-perm:not(.rh-perm-toggle)').length");
   check('设置页权限标签渲染', permCount === 6, `${permCount} 项`);
@@ -241,6 +261,11 @@ try {
   );
   check('权限计数分母用 total', permRatio === '6/30', permRatio);
 
+  const previewOff = await client.evaluate(
+    "(function(){var el=document.querySelector('.rh-preview');return el?el.textContent.trim():''})()"
+  );
+  check('关闭时预览提示原因', previewOff.indexOf('关闭') >= 0, previewOff.slice(0, 20));
+
   check('点击「浅色」', await tap(client, '[data-act="theme"][data-value="light"]'));
   const theme = await client.evaluate("document.querySelector('.roche-plugin-roche-health').dataset.theme");
   check('浅色主题生效', theme === 'light', theme);
@@ -252,6 +277,24 @@ try {
   check('点击注入开关', await tap(client, '.rh-switch[data-act="toggle-inject"]'));
   const injectOn = await client.evaluate("!!document.querySelector('.rh-switch.is-on')");
   check('注入开关开启', injectOn === true);
+
+  const previewSimple = await client.evaluate(
+    "(function(){var el=document.querySelector('.rh-preview');return el?el.textContent.trim():''})()"
+  );
+  check('注入预览有内容', previewSimple.length > 0 && previewSimple.indexOf('健康概况') >= 0, previewSimple.slice(0, 24));
+
+  check('切换到高级模式', await tap(client, '[data-act="inject-mode"][data-value="advanced"]'));
+  const advancedOn = await client.evaluate(
+    "!!document.querySelector('.rh-seg-item.is-on[data-value=\"advanced\"]')"
+  );
+  check('高级模式已选中', advancedOn === true);
+
+  const previewAdvanced = await client.evaluate(
+    "(function(){var el=document.querySelector('.rh-preview');return el?el.textContent.trim():''})()"
+  );
+  check('高级模式预览含数据块', previewAdvanced.indexOf('- 步数') >= 0, previewAdvanced.slice(0, 32));
+
+  check('切回简单模式', await tap(client, '[data-act="inject-mode"][data-value="simple"]'));
 
   // 概率 0 → 一律不注入
   await client.evaluate(
@@ -298,10 +341,39 @@ try {
   );
   check('步数卡显示距离与卡路里', /km|kcal/.test(stepsExtra), stepsExtra);
 
-  const sleepExtra = await client.evaluate(
-    "(function(){var list=document.querySelectorAll('.rh-metric-extra');for(var i=0;i<list.length;i++){var t=list[i].textContent||'';if(t.indexOf('深睡')>=0)return t}return ''})()"
+  const sleepSub = await client.evaluate(
+    "(function(){var list=document.querySelectorAll('.rh-metric-sub');for(var i=0;i<list.length;i++){var t=list[i].textContent||'';if(t.indexOf('夜睡')>=0)return t}return ''})()"
   );
-  check('睡眠卡显示起止与深睡', /\d{1,2}:\d{2}/.test(sleepExtra) && sleepExtra.indexOf('深睡') >= 0, sleepExtra);
+  check(
+    '睡眠卡显示夜睡起止与深睡',
+    /夜睡 \d{1,2}:\d{2}–\d{1,2}:\d{2}/.test(sleepSub) && sleepSub.indexOf('深睡') >= 0,
+    sleepSub
+  );
+
+  const napExtra = await client.evaluate(
+    "(function(){var list=document.querySelectorAll('.rh-metric-extra');for(var i=0;i<list.length;i++){var t=list[i].textContent||'';if(t.indexOf('午睡')>=0)return t}return ''})()"
+  );
+  check('睡眠卡显示午睡段', napExtra.indexOf('午睡') >= 0, napExtra);
+
+  const sleepNowrap = await client.evaluate(
+    "(function(){var list=document.querySelectorAll('.rh-metric-value');for(var i=0;i<list.length;i++){var t=list[i].textContent||'';if(/\\d+(h|m)/.test(t))return getComputedStyle(list[i]).whiteSpace}return ''})()"
+  );
+  check('睡眠主数值单行不换行', sleepNowrap === 'nowrap', sleepNowrap);
+
+  const refreshBtn = await client.evaluate(
+    "!!document.querySelector('.rh-top-actions [data-act=\"refresh\"]')"
+  );
+  check('概览有手动刷新按钮', refreshBtn === true);
+
+  const readCountBefore = await client.evaluate(
+    "window.__previewState.calls.filter(function(c){return c.indexOf('readDaily')===0}).length"
+  );
+  check('点击刷新按钮', await tap(client, '.rh-top-actions [data-act="refresh"]'));
+  await sleep(800);
+  const readCountAfter = await client.evaluate(
+    "window.__previewState.calls.filter(function(c){return c.indexOf('readDaily')===0}).length"
+  );
+  check('手动刷新触发 readDaily', readCountAfter > readCountBefore, `${readCountBefore} -> ${readCountAfter}`);
 
   check('点击心率卡进入实时页', await tap(client, '[data-act="open-live"]'));
   const liveRendered = await waitFor(client, "!!document.querySelector('.rh-live')", 6000);
@@ -358,6 +430,17 @@ try {
   check('指标全取消时不注入', emptyContext === null || emptyContext === undefined, String(emptyContext));
 
   check('回到概览页', await tap(client, '[data-act="nav"][data-value="overview"]'));
+
+  // 角色隐藏标记 → 设置闹钟
+  await client.evaluate(
+    "(function(){window.__plugin.chat.contextProvider({conversationId:'e2e-conv'});return true})()"
+  );
+  await client.evaluate(
+    "(function(){window.__previewMessages=[{id:'m-1',role:'assistant',content:'好，帮你定了。<!-- rh:alarm:07:00|起床 -->'}];return true})()"
+  );
+  await sleep(3200);
+  const alarmSet = await client.evaluate("window.__previewState.calls.indexOf('setAlarm')>=0");
+  check('解析角色标记并设置闹钟', alarmSet === true);
 
   // 左上角退出
   check('点击左上角问候语', await tap(client, '.rh-greet'));

@@ -14,7 +14,9 @@ import {
   fmtDistance,
   fmtCalories,
   fmtClock,
-  fmtDurationShort
+  fmtClockRange,
+  fmtDurationShort,
+  fmtSleepCompact
 } from '../format.js';
 import { todayRow, previousRow, progress, healthSummary, sleepSnapshot, heartZone } from '../derive.js';
 
@@ -24,7 +26,7 @@ const trendHtml = (current, previous, unit) => {
   return `<span class="rh-trend ${result.dir}">${result.text}</span>`;
 };
 
-export const renderOverview = ({ cache, status, ble }) => {
+export const renderOverview = ({ cache, status, ble, busy }) => {
   const today = todayRow(cache);
   const previous = previousRow(cache);
   const sleep = sleepSnapshot(cache);
@@ -33,7 +35,9 @@ export const renderOverview = ({ cache, status, ble }) => {
   const live = !!ble && ble.connected === true && typeof ble.bpm === 'number' && ble.bpm > 0;
   const heartValue = live ? ble.bpm : today && typeof today.heartAvg === 'number' ? today.heartAvg : resting;
   const steps = today ? today.steps : null;
-  const sleepMinutes = sleep.minutes;
+  const sleepNight = sleep.night;
+  const sleepMinutes = sleepNight ? sleepNight.minutes : null;
+  const napMinutes = (sleep.naps || []).reduce((sum, nap) => sum + (nap.minutes || 0), 0);
   const spo2 = today ? today.spo2 : null;
   const weight = today ? today.weightKg : null;
 
@@ -53,14 +57,25 @@ export const renderOverview = ({ cache, status, ble }) => {
     .filter(Boolean)
     .join(' · ');
 
-  const sleepExtra = (() => {
+  const nightLine = (() => {
+    if (!sleepNight) return '';
     const parts = [];
-    const start = fmtClock(sleep.start);
-    const end = fmtClock(sleep.end);
-    if (start && end) parts.push(`${start}–${end}`);
-    const deep = fmtDurationShort(sleep.deep);
+    const range = fmtClockRange(sleepNight.start, sleepNight.end);
+    if (range) parts.push(`夜睡 ${range}`);
+    const deep = fmtDurationShort(sleepNight.deep);
     if (deep) parts.push(`深睡 ${deep}`);
+    if (sleepNight.awakeCount > 0) parts.push(`清醒 ${sleepNight.awakeCount} 次`);
     return parts.join(' · ');
+  })();
+
+  const napLine = (() => {
+    if (!sleep.naps || !sleep.naps.length) return '';
+    if (sleep.naps.length === 1) {
+      const nap = sleep.naps[0];
+      const range = fmtClockRange(nap.start, nap.end);
+      return `午睡 ${range ? `${range} ` : ''}${fmtDurationShort(nap.minutes)}`;
+    }
+    return `午睡 ${sleep.naps.length} 段 ${fmtDurationShort(napMinutes)}`;
   })();
 
   return `
@@ -70,7 +85,12 @@ export const renderOverview = ({ cache, status, ble }) => {
           <span class="rh-hello">${greeting()}</span>
           <span class="rh-date">${monthDay(todayKeySafe(cache))} ${weekday(todayKeySafe(cache))}</span>
         </button>
-        ${pill}
+        <div class="rh-top-actions">
+          <button class="rh-chip rh-refresh" data-act="refresh" aria-label="同步健康数据">
+            ${icon('refresh', { size: 13 })}<i>${busy ? '同步中' : '刷新'}</i>
+          </button>
+          ${pill}
+        </div>
       </div>
 
       <button class="rh-card rh-hero rh-hero-btn${live ? ' is-live' : ''}" data-act="open-live">
@@ -117,8 +137,9 @@ export const renderOverview = ({ cache, status, ble }) => {
             <span class="rh-metric-label">昨夜睡眠</span>
             <span class="rh-metric-ico">${icon('sleep', { size: 16 })}</span>
           </div>
-          <div class="rh-metric-value">${fmtSleep(sleepMinutes)}</div>
-          ${sleepExtra ? `<div class="rh-metric-extra">${sleepExtra}</div>` : ''}
+          <div class="rh-metric-value">${fmtSleepCompact(sleepMinutes)}</div>
+          ${nightLine ? `<div class="rh-metric-sub">${nightLine}</div>` : ''}
+          ${napLine ? `<div class="rh-metric-extra">${napLine}</div>` : ''}
           <div class="rh-metric-foot">${trendHtml(sleepMinutes, previous && previous.sleepMinutes, '分')}<span>较前夜</span></div>
           ${bar(progress(sleepMinutes, sleepGoal))}
         </div>
@@ -162,7 +183,9 @@ export const renderOverview = ({ cache, status, ble }) => {
           <span class="rh-goal-value">${fmtBpm(resting)}</span>
         </div>
         <div class="rh-summary">${healthSummary(today, resting)}</div>
-        <div class="rh-updated">${icon('clock', { size: 12 })}<span>上次更新 ${updated}</span></div>
+        <button class="rh-updated" data-act="refresh">
+          ${icon('clock', { size: 12 })}<span>上次更新 ${updated}${busy ? ' · 同步中' : ''}</span>
+        </button>
       </div>
     </div>
   `;

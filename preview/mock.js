@@ -29,8 +29,55 @@
     const safeSteps = Math.max(800, steps);
     const safeSleep = Math.max(180, sleepMinutes);
 
+    // 夜睡拆成两段（中途醒过一次）+ 一段午睡，用来验证「零散多段」展示
+    const midNight = new Date(date);
+    midNight.setDate(date.getDate() + 1);
+    midNight.setHours(3, 20, 0, 0);
+    const resume = new Date(date);
+    resume.setDate(date.getDate() + 1);
+    resume.setHours(3, 40, 0, 0);
+    const napStart = new Date(date);
+    napStart.setHours(13, 20, 0, 0);
+    const napEnd = new Date(date);
+    napEnd.setHours(14, 5, 0, 0);
+
+    const firstHalf = Math.round(safeSleep * 0.46);
+    const secondHalf = Math.round(safeSleep * 0.42);
+    const napMinutes = 45;
+
+    const sessions = [
+      {
+        start: bed.toISOString(),
+        end: midNight.toISOString(),
+        minutes: firstHalf,
+        segments: 1,
+        awakeCount: 0,
+        deepMinutes: Math.round(firstHalf * 0.26),
+        lightMinutes: Math.round(firstHalf * 0.56),
+        remMinutes: Math.round(firstHalf * 0.18)
+      },
+      {
+        start: resume.toISOString(),
+        end: wake.toISOString(),
+        minutes: secondHalf,
+        segments: 1,
+        awakeCount: 1,
+        deepMinutes: Math.round(secondHalf * 0.24),
+        lightMinutes: Math.round(secondHalf * 0.58),
+        remMinutes: Math.round(secondHalf * 0.18)
+      },
+      {
+        start: napStart.toISOString(),
+        end: napEnd.toISOString(),
+        minutes: napMinutes,
+        segments: 1,
+        awakeCount: 0
+      }
+    ];
+
     days.push({
       date: keyOf(date),
+      sleepSessions: sessions,
       steps: safeSteps,
       distanceMeters: Math.round(safeSteps * 0.72),
       calories: Math.round(safeSteps * 0.042),
@@ -62,7 +109,12 @@
 
   const storage = new Map();
 
+  window.__previewMessages = window.__previewMessages || [];
+
   const roche = {
+    memory: {
+      getShortTerm: () => Promise.resolve({ messages: window.__previewMessages })
+    },
     storage: {
       get: (key) => Promise.resolve(storage.has(key) ? JSON.parse(JSON.stringify(storage.get(key))) : undefined),
       set: (key, value) => {
@@ -129,17 +181,23 @@
         total: 30,
         restingHeartRate: 62,
         heightCm: 172,
-        lastSleep: latest
-          ? {
-              start: latest.sleepStart,
-              end: latest.sleepEnd,
-              totalMinutes: latest.sleepMinutes,
-              deepMinutes: latest.sleepDeepMinutes,
-              lightMinutes: latest.sleepLightMinutes,
-              remMinutes: latest.sleepRemMinutes,
-              awakeMinutes: latest.sleepAwakeMinutes
-            }
-          : null,
+        lastNight:
+          latest && Array.isArray(latest.sleepSessions) && latest.sleepSessions.length >= 2
+            ? {
+                start: latest.sleepSessions[0].start,
+                end: latest.sleepSessions[1].end,
+                totalMinutes: latest.sleepSessions[0].minutes + latest.sleepSessions[1].minutes,
+                segments: 2,
+                awakeCount: 1,
+                deepMinutes:
+                  (latest.sleepSessions[0].deepMinutes || 0) + (latest.sleepSessions[1].deepMinutes || 0),
+                lightMinutes:
+                  (latest.sleepSessions[0].lightMinutes || 0) + (latest.sleepSessions[1].lightMinutes || 0),
+                remMinutes:
+                  (latest.sleepSessions[0].remMinutes || 0) + (latest.sleepSessions[1].remMinutes || 0),
+                naps: latest.sleepSessions.slice(2)
+              }
+            : null,
         days: slice
       });
     }
@@ -226,11 +284,44 @@
       bleConnected = false;
       emit('hrState', { state: 'idle', connected: false, deviceName: '', address: '' });
       return Promise.resolve({ disconnected: true });
+    },
+    getSystemCapabilities() {
+      return Promise.resolve({ alarm: true, calendar: true, notifications: true });
+    },
+    requestCalendarPermission() {
+      return Promise.resolve({ granted: true });
+    },
+    setAlarm(options) {
+      window.__previewState.calls.push('setAlarm');
+      window.__previewState.lastAlarm = options || null;
+      return Promise.resolve({ ok: true, hour: options && options.hour, minute: options && options.minute });
+    },
+    addCalendarEvent(options) {
+      window.__previewState.calls.push('addCalendarEvent');
+      window.__previewState.lastEvent = options || null;
+      return Promise.resolve({ ok: true, method: 'direct' });
     }
   });
 
-  window.Capacitor = { Plugins: { HealthBridge } };
+  const scheduledNotifications = [];
+
+  window.Capacitor = {
+    Plugins: {
+      HealthBridge,
+      LocalNotifications: {
+        checkPermissions: () => Promise.resolve({ display: 'granted' }),
+        requestPermissions: () => Promise.resolve({ display: 'granted' }),
+        schedule: (payload) => {
+          window.__previewState.calls.push('scheduleNotification');
+          scheduledNotifications.push(payload);
+          return Promise.resolve({ notifications: (payload && payload.notifications) || [] });
+        }
+      }
+    }
+  };
+
   window.__previewBle = { emit, listeners };
+  window.__previewNotifications = scheduledNotifications;
 
   window.RochePlugin = {
     register(plugin) {
