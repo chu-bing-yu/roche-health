@@ -1,4 +1,5 @@
 import { fmtTime } from '../format.js';
+import { icon } from '../icons.js';
 
 const PERMISSION_LABEL = {
   READ_STEPS: '步数',
@@ -57,7 +58,7 @@ export const renderSettings = ({ status, settings, cache, appVersion }) => {
         <div class="rh-section-title">健康数据权限</div>
         <div class="rh-row" style="border-bottom:0;padding-top:4px">
           <div class="rh-row-left">
-            <span class="rh-row-ico">🔐</span>
+            <span class="rh-row-ico">${icon('heart', { size: 16 })}</span>
             <div>
               <div class="rh-row-title">Health Connect</div>
               <div class="rh-row-desc">${statusText(status)}</div>
@@ -76,7 +77,7 @@ export const renderSettings = ({ status, settings, cache, appVersion }) => {
       <div class="rh-card">
         <div class="rh-row" style="border-bottom:0;padding:0">
           <div class="rh-row-left">
-            <span class="rh-row-ico">💬</span>
+            <span class="rh-row-ico">${icon('trends', { size: 16 })}</span>
             <div>
               <div class="rh-row-title">注入主聊天</div>
               <div class="rh-row-desc">开启后角色能读到今日健康概况</div>
@@ -91,7 +92,7 @@ export const renderSettings = ({ status, settings, cache, appVersion }) => {
         <div class="rh-section-title">数据</div>
         <div class="rh-row" style="padding-top:4px">
           <div class="rh-row-left">
-            <span class="rh-row-ico">🗂️</span>
+            <span class="rh-row-ico">${icon('records', { size: 16 })}</span>
             <div>
               <div class="rh-row-title">本地缓存</div>
               <div class="rh-row-desc">最近 ${dayCount} 天的日汇总</div>
@@ -101,7 +102,7 @@ export const renderSettings = ({ status, settings, cache, appVersion }) => {
         </div>
         <div class="rh-row" style="border-bottom:0">
           <div class="rh-row-left">
-            <span class="rh-row-ico">🧹</span>
+            <span class="rh-row-ico">${icon('close', { size: 16 })}</span>
             <div>
               <div class="rh-row-title">清空缓存</div>
               <div class="rh-row-desc">不会删除 Health Connect 里的原始数据</div>
@@ -116,6 +117,9 @@ export const renderSettings = ({ status, settings, cache, appVersion }) => {
           健康数据来自系统「健康数据共享」（Health Connect）。
           若某项显示为「未授权」，请点击「请求授权」或在系统设置中勾选对应指标。
           <br />Roche 健康 v${appVersion}
+        </div>
+        <div class="rh-actions">
+          <button class="rh-btn" data-act="close-app">${icon('power', { size: 14 })}<span>退出健康 App</span></button>
         </div>
       </div>
     </div>

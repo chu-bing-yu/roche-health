@@ -103,7 +103,7 @@ ${R} .rh-chip {
   gap: 6px;
   transition: transform 0.09s ease;
 }
-${R} .rh-chip:active { transform: scale(0.96); }
+${R} .rh-chip:active { background: var(--rh-card-strong); }
 ${R} .rh-chip i {
   width: 7px; height: 7px; border-radius: 50%;
   background: var(--rh-sub); flex: 0 0 auto;
@@ -122,8 +122,12 @@ ${R} .rh-main {
 }
 
 ${R} .rh-view {
-  animation: rh-rise 0.22s ease both;
   padding-bottom: 18px;
+}
+
+/* 只有切换 tab 时才播放入场动效，页内重渲染不重播 */
+${R} .rh-view.is-animating {
+  animation: rh-rise 0.22s ease both;
 }
 
 /* 视图内除顶部栏外的块统一左右留白 */
@@ -220,7 +224,7 @@ ${R} .rh-metric {
   padding: 14px;
   transition: transform 0.09s ease, background 0.16s ease;
 }
-${R} .rh-metric:active { transform: scale(0.985); background: var(--rh-card-strong); }
+${R} .rh-metric:active { background: var(--rh-card-strong); }
 ${R} .rh-metric-top { display: flex; align-items: center; justify-content: space-between; }
 ${R} .rh-metric-label { font-size: 12px; color: var(--rh-sub); }
 ${R} .rh-metric-emoji { font-size: 13px; opacity: 0.85; }
@@ -260,7 +264,7 @@ ${R} .rh-dock-item {
   display: flex; flex-direction: column; align-items: center; gap: 5px;
   transition: transform 0.09s ease, color 0.16s ease;
 }
-${R} .rh-dock-item:active { transform: scale(0.94); }
+${R} .rh-dock-item:active { opacity: 0.6; }
 ${R} .rh-dock-item.is-active { color: var(--rh-accent); }
 ${R} .rh-dock-item.is-active .rh-dock-ico { background: var(--rh-accent-soft); }
 ${R} .rh-dock-ico {
@@ -276,7 +280,7 @@ ${R} .rh-pill {
   color: var(--rh-sub); border-radius: 999px; padding: 8px 14px; font-size: 12px;
   transition: transform 0.09s ease;
 }
-${R} .rh-pill:active { transform: scale(0.96); }
+${R} .rh-pill:active { opacity: 0.75; }
 ${R} .rh-pill.is-active {
   color: #04121A;
   background: linear-gradient(135deg, var(--rh-blue), var(--rh-accent));
@@ -357,7 +361,7 @@ ${R} .rh-btn {
   border-radius: 13px; padding: 10px 14px; font-size: 12px;
   transition: transform 0.09s ease;
 }
-${R} .rh-btn:active { transform: scale(0.97); }
+${R} .rh-btn:active { opacity: 0.7; }
 ${R} .rh-btn-primary {
   border-color: transparent; color: #04121A; font-weight: 600;
   background: linear-gradient(135deg, var(--rh-blue), var(--rh-accent));
@@ -399,10 +403,192 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
   to { opacity: 1; transform: translate(-50%, 0); }
 }
 
+/* ---------- 顶部退出入口 ---------- */
+${R} .rh-greet {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: opacity 0.12s ease;
+}
+${R} .rh-greet:active { opacity: 0.6; }
+
+${R} .rh-hero-btn {
+  width: auto;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+${R} .rh-hero-foot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--rh-accent);
+}
+${R} .rh-hero-foot span { color: var(--rh-sub); }
+
+${R} .rh-metric-ico { color: var(--rh-sub); display: inline-flex; }
+
+${R} .rh-updated {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px;
+  font-size: 10px;
+  color: var(--rh-sub);
+  opacity: 0.8;
+}
+
+/* ---------- 实时心率页 ---------- */
+${R} .rh-back {
+  border: 0;
+  background: transparent;
+  color: var(--rh-sub);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px 4px 0;
+  font-size: 13px;
+  transition: opacity 0.12s ease;
+}
+${R} .rh-back:active { opacity: 0.6; }
+
+${R} .rh-live-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 16px;
+  background:
+    radial-gradient(85% 130% at 20% 0%, rgba(255, 77, 109, 0.16), transparent 62%),
+    var(--rh-card);
+}
+${R} .rh-live-ring-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+${R} .rh-live-bpm { display: none; }
+${R} .rh-live-meta { flex: 1; min-width: 0; }
+${R} .rh-live-device {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+${R} .rh-live-sub {
+  font-size: 11px;
+  color: var(--rh-sub);
+  margin-top: 6px;
+  line-height: 1.6;
+}
+${R} .rh-live-actions { margin-top: 12px; display: flex; gap: 8px; }
+${R} .rh-live-msg {
+  font-size: 12px;
+  color: var(--rh-warn);
+  line-height: 1.6;
+}
+
+${R} .rh-devices { display: flex; flex-direction: column; gap: 8px; }
+${R} .rh-device {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--rh-border);
+  background: var(--rh-card-strong);
+  border-radius: 14px;
+  padding: 11px 12px;
+  color: var(--rh-text);
+  transition: background 0.12s ease;
+}
+${R} .rh-device:active { background: var(--rh-track); }
+${R} .rh-device-ico { color: var(--rh-accent); display: inline-flex; flex: 0 0 auto; }
+${R} .rh-device-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+${R} .rh-device-name {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+${R} .rh-device-addr {
+  font-size: 10px;
+  color: var(--rh-sub);
+  font-variant-numeric: tabular-nums;
+}
+${R} .rh-device-go { color: var(--rh-sub); display: inline-flex; flex: 0 0 auto; }
+${R} .rh-signal { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; flex: 0 0 auto; }
+${R} .rh-signal i {
+  width: 3px;
+  border-radius: 2px;
+  background: var(--rh-track);
+  display: block;
+}
+${R} .rh-signal i.is-on { background: var(--rh-accent); }
+
+${R} .rh-guide { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+${R} .rh-guide-step { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--rh-sub); }
+${R} .rh-guide-step i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--rh-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--rh-text);
+  flex: 0 0 auto;
+}
+${R} .rh-history { margin-top: 12px; font-size: 12px; color: var(--rh-sub); }
+${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
+
 @media (prefers-reduced-motion: reduce) {
   ${R} .rh-view, ${R} .rh-ring-arc, ${R} .rh-toast { animation: none; }
 }
 `;
+
+  // src/icons.js
+  var PATHS = {
+    steps: '<path d="M9 4.2c1.5 0 2.7 1.5 2.7 3.3S10.5 10.8 9 10.8 6.3 9.3 6.3 7.5 7.5 4.2 9 4.2Z"/><path d="M6.4 13.4c1.4 0 2.4 1.2 2.4 2.7s-1 2.7-2.4 2.7-2.4-1.2-2.4-2.7 1-2.7 2.4-2.7Z"/>',
+    sleep: '<path d="M20 14.4A8.2 8.2 0 0 1 9.6 4a8.2 8.2 0 1 0 10.4 10.4Z"/>',
+    heart: '<path d="M12 20.4S4.6 15.9 4.6 10.5A3.9 3.9 0 0 1 12 8.1a3.9 3.9 0 0 1 7.4 2.4c0 5.4-7.4 9.9-7.4 9.9Z"/>',
+    spo2: '<path d="M12 3.6c3 3.7 5.5 6.5 5.5 9.5A5.5 5.5 0 0 1 6.5 13.1c0-3 2.5-5.8 5.5-9.5Z"/>',
+    weight: '<rect x="4" y="5" width="16" height="14" rx="3.4"/><path d="M9 10.6a3 3 0 0 1 6 0"/>',
+    overview: '<rect x="4" y="4" width="7" height="7" rx="2.2"/><rect x="13" y="4" width="7" height="7" rx="2.2"/><rect x="4" y="13" width="7" height="7" rx="2.2"/><rect x="13" y="13" width="7" height="7" rx="2.2"/>',
+    trends: '<path d="M4 16.5l5-5 4 3 6.5-7.5"/><path d="M4 20h16"/>',
+    records: '<rect x="4" y="5" width="16" height="15" rx="3.2"/><path d="M8 3.2v3.6M16 3.2v3.6M4 10.2h16"/>',
+    settings: '<path d="M5 7.5h14M5 12h14M5 16.5h14"/><circle cx="9" cy="7.5" r="1.9"/><circle cx="15" cy="12" r="1.9"/><circle cx="9" cy="16.5" r="1.9"/>',
+    bluetooth: '<path d="M12 3.2v17.6"/><path d="M8 6.6l8 4.9-4 3.1"/><path d="M8 17.9l8-4.9-4-3.1"/>',
+    refresh: '<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4.2v4.2h-4.2"/>',
+    close: '<path d="M6.4 6.4l11.2 11.2M17.6 6.4L6.4 17.6"/>',
+    chevronLeft: '<path d="M15 5l-7 7 7 7"/>',
+    chevronRight: '<path d="M9 5l7 7-7 7"/>',
+    scan: '<circle cx="12" cy="12" r="2.1"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8"/><path d="M18.4 5.6a9 9 0 0 1 0 12.8"/>',
+    power: '<path d="M12 3.8v7.6"/><path d="M6.6 7.2a7.6 7.6 0 1 0 10.8 0"/>',
+    check: '<path d="M5 12.8l4.4 4.4L19 7.6"/>',
+    clock: '<circle cx="12" cy="12" r="8.2"/><path d="M12 7.6V12l3 1.8"/>'
+  };
+  var icon = (name, options = {}) => {
+    const path = PATHS[name] || PATHS.overview;
+    const size = options.size || 20;
+    const className = options.className ? ` class="${options.className}"` : "";
+    return `<svg${className} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${path}</svg>`;
+  };
+  var iconNames = Object.keys(PATHS);
 
   // src/bridge.js
   var PLUGIN_NAME = "HealthBridge";
@@ -748,6 +934,34 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
     if (index < 0) return cache.days[cache.days.length - 2] || null;
     return null;
   };
+  var sleepSnapshot = (cache) => {
+    if (!cache || !Array.isArray(cache.days) || !cache.days.length) {
+      return { minutes: null, date: "", isLastNight: false };
+    }
+    const rows = cache.days.slice();
+    const today = todayKey();
+    const todayRow2 = rows.find((row2) => row2 && row2.date === today);
+    if (todayRow2 && typeof todayRow2.sleepMinutes === "number" && todayRow2.sleepMinutes > 0) {
+      return { minutes: todayRow2.sleepMinutes, date: today, isLastNight: true };
+    }
+    for (let index = rows.length - 1; index >= 0; index -= 1) {
+      const row2 = rows[index];
+      if (!row2 || typeof row2.sleepMinutes !== "number" || row2.sleepMinutes <= 0) continue;
+      const value = parseKey(row2.date);
+      if (!value) continue;
+      const ageDays = Math.floor((Date.now() - value.getTime()) / 864e5);
+      if (ageDays <= 2) {
+        return { minutes: row2.sleepMinutes, date: row2.date, isLastNight: ageDays <= 1 };
+      }
+      break;
+    }
+    return { minutes: null, date: "", isLastNight: false };
+  };
+  var parseKey = (key) => {
+    const parts = String(key || "").split("-").map(Number);
+    if (parts.length !== 3 || !parts[0]) return null;
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+  };
   var metricValue = (row2, metric) => {
     if (!row2) return null;
     switch (metric) {
@@ -848,30 +1062,33 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
   var renderOverview = ({ cache, status }) => {
     const today = todayRow(cache);
     const previous = previousRow(cache);
+    const sleep = sleepSnapshot(cache);
     const resting = cache && typeof cache.restingHeartRate === "number" ? cache.restingHeartRate : null;
     const heartValue = today && typeof today.heartAvg === "number" ? today.heartAvg : resting;
     const steps = today ? today.steps : null;
-    const sleepMinutes = today ? today.sleepMinutes : null;
+    const sleepMinutes = sleep.minutes;
     const spo2 = today ? today.spo2 : null;
     const weight = today ? today.weightKg : null;
     const stepsGoal = 8e3;
     const sleepGoal = 480;
     const pill = status && status.available ? `<button class="rh-chip is-on" data-act="go-settings"><i></i>Health Connect</button>` : `<button class="rh-chip is-off" data-act="go-settings"><i></i>未连接</button>`;
+    const updated = cache && cache.fetchedAt ? fmtTime(cache.fetchedAt) : "尚未读取";
     return `
     <div class="rh-view rh-overview">
       <div class="rh-top">
-        <div>
-          <div class="rh-hello">${greeting()}</div>
-          <div class="rh-date">${monthDay(todayKeySafe(cache))} ${weekday(todayKeySafe(cache))}</div>
-        </div>
+        <button class="rh-greet" data-act="close-app" aria-label="退出健康 App">
+          <span class="rh-hello">${greeting()}</span>
+          <span class="rh-date">${monthDay(todayKeySafe(cache))} ${weekday(todayKeySafe(cache))}</span>
+        </button>
         ${pill}
       </div>
 
-      <div class="rh-card rh-hero">
+      <button class="rh-card rh-hero rh-hero-btn" data-act="open-live">
         <div class="rh-hero-info">
           <div class="rh-hero-label">今日心率</div>
           <div class="rh-hero-main">${fmtBpm(heartValue)}<small>bpm</small></div>
-          <div class="rh-hero-sub">静息 <b>${fmtBpm(resting)}</b> bpm · 睡眠 <b>${fmtSleep(sleepMinutes)}</b></div>
+          <div class="rh-hero-sub">静息 <b>${fmtBpm(resting)}</b> bpm · 昨夜睡眠 <b>${fmtSleep(sleepMinutes)}</b></div>
+          <div class="rh-hero-foot">实时心率 <span>连接手环</span> ${icon("chevronRight", { size: 14 })}</div>
         </div>
         ${ring({
       value: heartValue,
@@ -879,17 +1096,17 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
       max: 150,
       size: 132,
       stroke: 10,
-      caption: sleepSummary(sleepMinutes),
+      caption: sleep.minutes === null ? "等待数据" : "昨夜睡眠",
       unit: "bpm",
       tone: "heart"
     })}
-      </div>
+      </button>
 
       <div class="rh-grid">
         <div class="rh-metric">
           <div class="rh-metric-top">
             <span class="rh-metric-label">步数</span>
-            <span class="rh-metric-emoji">👟</span>
+            <span class="rh-metric-ico">${icon("steps", { size: 16 })}</span>
           </div>
           <div class="rh-metric-value">${fmtSteps(steps)}<span>步</span></div>
           <div class="rh-metric-foot">${trendHtml(steps, previous && previous.steps, "")}<span>较昨日</span></div>
@@ -898,18 +1115,18 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
 
         <div class="rh-metric">
           <div class="rh-metric-top">
-            <span class="rh-metric-label">睡眠</span>
-            <span class="rh-metric-emoji">🌙</span>
+            <span class="rh-metric-label">昨夜睡眠</span>
+            <span class="rh-metric-ico">${icon("sleep", { size: 16 })}</span>
           </div>
           <div class="rh-metric-value">${fmtSleep(sleepMinutes)}</div>
-          <div class="rh-metric-foot">${trendHtml(sleepMinutes, previous && previous.sleepMinutes, "分")}<span>较昨日</span></div>
+          <div class="rh-metric-foot">${trendHtml(sleepMinutes, previous && previous.sleepMinutes, "分")}<span>较前夜</span></div>
           ${bar(progress(sleepMinutes, sleepGoal))}
         </div>
 
         <div class="rh-metric">
           <div class="rh-metric-top">
             <span class="rh-metric-label">血氧</span>
-            <span class="rh-metric-emoji">🫁</span>
+            <span class="rh-metric-ico">${icon("spo2", { size: 16 })}</span>
           </div>
           <div class="rh-metric-value">${fmtSpo2(spo2)}<span>%</span></div>
           <div class="rh-metric-foot">${trendHtml(spo2, previous && previous.spo2, "%")}<span>较昨日</span></div>
@@ -919,7 +1136,7 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
         <div class="rh-metric">
           <div class="rh-metric-top">
             <span class="rh-metric-label">体重</span>
-            <span class="rh-metric-emoji">⚖️</span>
+            <span class="rh-metric-ico">${icon("weight", { size: 16 })}</span>
           </div>
           <div class="rh-metric-value">${fmtWeight(weight)}<span>kg</span></div>
           <div class="rh-metric-foot">${trendHtml(weight, previous && previous.weightKg, "kg")}<span>较昨日</span></div>
@@ -945,6 +1162,7 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
           <span class="rh-goal-value">${fmtBpm(resting)}</span>
         </div>
         <div class="rh-summary">${healthSummary(today, resting)}</div>
+        <div class="rh-updated">${icon("clock", { size: 12 })}<span>上次更新 ${updated}</span></div>
       </div>
     </div>
   `;
@@ -1044,10 +1262,10 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
       </button>`;
     }).join("");
   };
-  var row = ({ icon, title, desc, value, unit, muted }) => `
+  var row = ({ ico, title, desc, value, unit, muted }) => `
   <div class="rh-row${muted ? " rh-row-muted" : ""}">
     <div class="rh-row-left">
-      <span class="rh-row-ico">${icon}</span>
+      <span class="rh-row-ico">${icon(ico, { size: 16 })}</span>
       <div>
         <div class="rh-row-title">${title}</div>
         <div class="rh-row-desc">${desc}</div>
@@ -1082,18 +1300,18 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
       <div class="rh-dates">${dateStrip(cache, selected)}</div>
 
       <div class="rh-card">
-        ${row({ icon: "👟", title: "步数", desc: "目标 8000 步", value: fmtSteps(record.steps), unit: "步", muted: missing("steps") })}
-        ${row({ icon: "🌙", title: "睡眠", desc: "目标 8 小时", value: fmtSleep(record.sleepMinutes), unit: "", muted: missing("sleepMinutes") })}
+        ${row({ ico: "steps", title: "步数", desc: "目标 8000 步", value: fmtSteps(record.steps), unit: "步", muted: missing("steps") })}
+        ${row({ ico: "sleep", title: "睡眠", desc: "目标 8 小时", value: fmtSleep(record.sleepMinutes), unit: "", muted: missing("sleepMinutes") })}
         ${row({
-      icon: "❤️",
+      ico: "heart",
       title: "心率",
       desc: missing("heartAvg") ? "未授权或无记录" : `区间 ${fmtBpm(record.heartMin)} - ${fmtBpm(record.heartMax)} bpm`,
       value: fmtBpm(record.heartAvg),
       unit: "bpm",
       muted: missing("heartAvg")
     })}
-        ${row({ icon: "🫁", title: "血氧", desc: "当日平均", value: fmtSpo2(record.spo2), unit: "%", muted: missing("spo2") })}
-        ${row({ icon: "⚖️", title: "体重", desc: "当日最后一次", value: fmtWeight(record.weightKg), unit: "kg", muted: missing("weightKg") })}
+        ${row({ ico: "spo2", title: "血氧", desc: "当日平均", value: fmtSpo2(record.spo2), unit: "%", muted: missing("spo2") })}
+        ${row({ ico: "weight", title: "体重", desc: "当日最后一次", value: fmtWeight(record.weightKg), unit: "kg", muted: missing("weightKg") })}
       </div>
 
       <div class="rh-card">
@@ -1160,7 +1378,7 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
         <div class="rh-section-title">健康数据权限</div>
         <div class="rh-row" style="border-bottom:0;padding-top:4px">
           <div class="rh-row-left">
-            <span class="rh-row-ico">🔐</span>
+            <span class="rh-row-ico">${icon("heart", { size: 16 })}</span>
             <div>
               <div class="rh-row-title">Health Connect</div>
               <div class="rh-row-desc">${statusText(status)}</div>
@@ -1179,7 +1397,7 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
       <div class="rh-card">
         <div class="rh-row" style="border-bottom:0;padding:0">
           <div class="rh-row-left">
-            <span class="rh-row-ico">💬</span>
+            <span class="rh-row-ico">${icon("trends", { size: 16 })}</span>
             <div>
               <div class="rh-row-title">注入主聊天</div>
               <div class="rh-row-desc">开启后角色能读到今日健康概况</div>
@@ -1194,7 +1412,7 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
         <div class="rh-section-title">数据</div>
         <div class="rh-row" style="padding-top:4px">
           <div class="rh-row-left">
-            <span class="rh-row-ico">🗂️</span>
+            <span class="rh-row-ico">${icon("records", { size: 16 })}</span>
             <div>
               <div class="rh-row-title">本地缓存</div>
               <div class="rh-row-desc">最近 ${dayCount} 天的日汇总</div>
@@ -1204,7 +1422,7 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
         </div>
         <div class="rh-row" style="border-bottom:0">
           <div class="rh-row-left">
-            <span class="rh-row-ico">🧹</span>
+            <span class="rh-row-ico">${icon("close", { size: 16 })}</span>
             <div>
               <div class="rh-row-title">清空缓存</div>
               <div class="rh-row-desc">不会删除 Health Connect 里的原始数据</div>
@@ -1220,9 +1438,166 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
           若某项显示为「未授权」，请点击「请求授权」或在系统设置中勾选对应指标。
           <br />Roche 健康 v${appVersion}
         </div>
+        <div class="rh-actions">
+          <button class="rh-btn" data-act="close-app">${icon("power", { size: 14 })}<span>退出健康 App</span></button>
+        </div>
       </div>
     </div>
   `;
+  };
+
+  // src/views/live.js
+  var signalBars = (rssi) => {
+    const strength = typeof rssi === "number" ? Math.max(0, Math.min(4, Math.round((rssi + 100) / 17))) : 0;
+    let html = '<span class="rh-signal" aria-hidden="true">';
+    for (let index = 0; index < 4; index += 1) {
+      html += `<i class="${index < strength ? "is-on" : ""}" style="height:${4 + index * 3}px"></i>`;
+    }
+    return `${html}</span>`;
+  };
+  var phaseLabel = (ble) => {
+    switch (ble.phase) {
+      case "scanning":
+        return "正在扫描";
+      case "connecting":
+        return "正在连接";
+      case "connected":
+        return "已连接";
+      case "reconnecting":
+        return "重连中";
+      case "error":
+        return "异常";
+      default:
+        return ble.connected ? "已连接" : "未连接";
+    }
+  };
+  var zoneOf = (bpm) => {
+    if (!bpm || bpm <= 0) return "";
+    if (bpm < 90) return "静息区间";
+    if (bpm < 130) return "燃脂区间";
+    return "有氧区间";
+  };
+  var deviceList = (ble) => {
+    if (!ble.devices.length) {
+      return `<div class="rh-empty">${ble.phase === "scanning" ? "正在寻找心率广播设备…" : "还没有发现设备"}</div>`;
+    }
+    return ble.devices.map(
+      (device) => `
+      <button class="rh-device" data-act="ble-connect" data-address="${device.address}" data-name="${device.name || ""}">
+        <span class="rh-device-ico">${icon("bluetooth", { size: 18 })}</span>
+        <span class="rh-device-main">
+          <span class="rh-device-name">${device.name || "未命名设备"}</span>
+          <span class="rh-device-addr">${device.address}</span>
+        </span>
+        ${signalBars(device.rssi)}
+        <span class="rh-device-go">${icon("chevronRight", { size: 16 })}</span>
+      </button>`
+    ).join("");
+  };
+  var renderLive = ({ ble, cache }) => {
+    const row2 = todayRow(cache);
+    const historyAvg = row2 && typeof row2.heartAvg === "number" ? row2.heartAvg : null;
+    const live = ble.connected && ble.bpm > 0;
+    const value = live ? ble.bpm : null;
+    const back = `<button class="rh-back" data-act="back" aria-label="返回">${icon("chevronLeft", { size: 20 })}<span>概览</span></button>`;
+    const statusChip = ble.available ? `<span class="rh-chip ${ble.connected ? "is-on" : ble.phase === "error" ? "is-off" : ""}"><i></i>${phaseLabel(ble)}</span>` : `<span class="rh-chip is-off"><i></i>不支持</span>`;
+    if (!ble.checked) {
+      return `
+      <div class="rh-view">
+        <div class="rh-top">${back}${statusChip}</div>
+        <div class="rh-card"><div class="rh-empty">正在检测蓝牙能力…</div></div>
+      </div>
+    `;
+    }
+    if (!ble.available) {
+      return `
+      <div class="rh-view">
+        <div class="rh-top">${back}${statusChip}</div>
+        <div class="rh-card">
+          <div class="rh-row-title">需要更新 Roche</div>
+          <div class="rh-row-desc">
+            当前安装的 Roche 还没有蓝牙心率模块。安装带 BLE 的新版 APK 后，这里可以直接连手环读取实时心率。
+            下面仍然显示 Health Connect 里的历史心率。
+          </div>
+          <div class="rh-history">今日心率均值 <b>${fmtBpm(historyAvg)}</b> bpm</div>
+        </div>
+      </div>
+    `;
+    }
+    const heroRing = ring({
+      value,
+      min: 45,
+      max: 170,
+      size: 196,
+      stroke: 12,
+      caption: live ? zoneOf(value) : "等待连接",
+      unit: "bpm",
+      tone: "heart"
+    });
+    const controls = ble.connected ? `<button class="rh-btn" data-act="ble-disconnect">${icon("power", { size: 16 })}<span>断开连接</span></button>` : ble.phase === "scanning" ? `<button class="rh-btn" data-act="ble-stop-scan">${icon("close", { size: 16 })}<span>停止扫描</span></button>` : `<button class="rh-btn rh-btn-primary" data-act="ble-scan">${icon("scan", { size: 16 })}<span>扫描手环</span></button>`;
+    return `
+    <div class="rh-view rh-live">
+      <div class="rh-top">${back}${statusChip}</div>
+
+      <div class="rh-card rh-live-hero">
+        <div class="rh-live-ring-wrap">
+          ${heroRing}
+          <div class="rh-live-bpm" hidden></div>
+        </div>
+        <div class="rh-live-meta">
+          <div class="rh-live-device">${ble.connected ? ble.deviceName || "心率设备" : "未连接设备"}</div>
+          <div class="rh-live-sub">${live ? `${ble.contact ? "接触良好" : "未检测到皮肤接触"} · ${fmtTime(ble.lastTs)}` : historyAvg ? `HC 今日均值 ${fmtBpm(historyAvg)} bpm` : "连上手环后这里显示实时心率"}</div>
+          <div class="rh-live-actions">${controls}</div>
+        </div>
+      </div>
+
+      ${ble.message ? `<div class="rh-card rh-live-msg">${ble.message}</div>` : ""}
+
+      <div class="rh-card">
+        <div class="rh-section-title">附近的设备</div>
+        <div class="rh-devices">${deviceList(ble)}</div>
+        ${ble.phase === "scanning" ? '<div class="rh-note">扫描只保留 15 秒，找到手环后点一下即可连接。</div>' : '<div class="rh-note">只搜索开启了「心率广播」的手环/手表。</div>'}
+      </div>
+
+      <div class="rh-card">
+        <div class="rh-section-title">手环没有出现在列表里？</div>
+        <div class="rh-guide">
+          <div class="rh-guide-step"><i>1</i><span>在手环上进入「设置」</span></div>
+          <div class="rh-guide-step"><i>2</i><span>找到「心率广播」并打勾开启</span></div>
+          <div class="rh-guide-step"><i>3</i><span>回到这里重新点「扫描手环」</span></div>
+        </div>
+        <div class="rh-note">开启广播后手环会持续测量心率，耗电会比平时快一些；不用时记得关掉。</div>
+      </div>
+    </div>
+  `;
+  };
+  var applyLiveBpm = (root, ble) => {
+    if (!root) return;
+    const valueEl = root.querySelector(".rh-ring-value");
+    if (valueEl && ble.connected && ble.bpm > 0) {
+      valueEl.innerHTML = `${ble.bpm}<span>bpm</span>`;
+    }
+    const captionEl = root.querySelector(".rh-ring-caption");
+    if (captionEl) {
+      captionEl.textContent = ble.connected ? zoneOf(ble.bpm) : "等待连接";
+    }
+    const subEl = root.querySelector(".rh-live-sub");
+    if (subEl && ble.connected) {
+      subEl.textContent = `${ble.contact ? "接触良好" : "未检测到皮肤接触"} · ${fmtTime(ble.lastTs)}`;
+    }
+    const deviceEl = root.querySelector(".rh-live-device");
+    if (deviceEl && ble.connected) {
+      deviceEl.textContent = ble.deviceName || "心率设备";
+    }
+    const arc = root.querySelector(".rh-ring-arc");
+    if (arc && ble.connected && ble.bpm > 0) {
+      const size = 196;
+      const stroke = 12;
+      const radius = (size - stroke) / 2;
+      const circumference = 2 * Math.PI * radius;
+      const ratio = Math.max(0.02, Math.min(1, (ble.bpm - 45) / (170 - 45)));
+      arc.setAttribute("stroke-dasharray", `${(circumference * ratio).toFixed(2)} ${(circumference - circumference * ratio).toFixed(2)}`);
+    }
   };
 
   // src/chat.js
@@ -1360,15 +1735,71 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
     );
   };
 
+  // src/ble.js
+  var TIMEOUT_MS2 = 2e4;
+  var withTimeout2 = (promise, label) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} 超时`)), TIMEOUT_MS2);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+  var call2 = (method, args, label) => {
+    const plugin = getPlugin();
+    if (!plugin || typeof plugin[method] !== "function") {
+      throw new Error("健康原生桥不可用");
+    }
+    return withTimeout2(Promise.resolve(plugin[method](args || {})), label || method);
+  };
+  var getBleState = () => call2("getBleState", {}, "读取蓝牙状态");
+  var startScan = () => call2("startHeartRateScan", {}, "启动蓝牙扫描");
+  var stopScan = () => call2("stopHeartRateScan", {}, "停止扫描");
+  var connect = (address, name) => call2("connectHeartRate", { address, name }, "连接手环");
+  var disconnect = () => call2("disconnectHeartRate", {}, "断开连接");
+  var subscribe = async (handlers = {}) => {
+    const plugin = getPlugin();
+    if (!plugin || typeof plugin.addListener !== "function") {
+      return () => {
+      };
+    }
+    const handles = [];
+    const bind = async (event, handler) => {
+      if (typeof handler !== "function") return;
+      try {
+        const handle = await plugin.addListener(event, (payload) => handler(payload || {}));
+        if (handle && typeof handle.remove === "function") handles.push(handle);
+      } catch (error) {
+      }
+    };
+    await bind("hrDevices", handlers.onDevices);
+    await bind("hrState", handlers.onState);
+    await bind("hrSample", handlers.onSample);
+    return () => {
+      handles.forEach((handle) => {
+        try {
+          handle.remove();
+        } catch (error) {
+        }
+      });
+      handles.length = 0;
+    };
+  };
+
   // src/main.js
   var ROOT = "roche-plugin-roche-health";
-  var VERSION = true ? "0.1.0" : "0.0.0";
+  var VERSION = true ? "0.2.0" : "0.0.0";
   var REFRESH_INTERVAL = 5 * 60 * 1e3;
   var DOCK = [
-    { id: "overview", label: "概览", icon: "🫀" },
-    { id: "trends", label: "趋势", icon: "📈" },
-    { id: "records", label: "记录", icon: "🗓️" },
-    { id: "settings", label: "设置", icon: "⚙️" }
+    { id: "overview", label: "概览", icon: "overview" },
+    { id: "trends", label: "趋势", icon: "trends" },
+    { id: "records", label: "记录", icon: "records" },
+    { id: "settings", label: "设置", icon: "settings" }
   ];
   var state = {
     container: null,
@@ -1385,7 +1816,23 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
     error: "",
     timer: null,
     onClick: null,
-    onSchemeChange: null
+    onSchemeChange: null,
+    unsubscribeBle: null,
+    ble: {
+      available: false,
+      checked: false,
+      supported: false,
+      enabled: false,
+      connected: false,
+      deviceName: "",
+      address: "",
+      bpm: -1,
+      lastTs: 0,
+      contact: false,
+      phase: "idle",
+      message: "",
+      devices: []
+    }
   };
   var resolveTheme = (preference) => {
     if (preference === "system") {
@@ -1410,6 +1857,9 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
     return todayKey();
   };
   var viewHtml = () => {
+    if (state.view === "live") {
+      return renderLive({ ble: state.ble, cache: state.cache });
+    }
     if (state.view === "trends") {
       return renderTrends({ cache: state.cache, view: state });
     }
@@ -1426,13 +1876,17 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
     }
     return renderOverview({ cache: state.cache, status: state.status });
   };
-  var dockHtml = () => `<nav class="rh-dock">${DOCK.map(
-    (item) => `<button class="rh-dock-item${state.view === item.id ? " is-active" : ""}" data-act="nav" data-value="${item.id}">
-      <span class="rh-dock-ico">${item.icon}</span>
+  var dockHtml = () => {
+    if (state.view === "live") return "";
+    return `<nav class="rh-dock">${DOCK.map(
+      (item) => `<button class="rh-dock-item${state.view === item.id ? " is-active" : ""}" data-act="nav" data-value="${item.id}">
+      <span class="rh-dock-ico">${icon(item.icon, { size: 18 })}</span>
       <span>${item.label}</span>
     </button>`
-  ).join("")}</nav>`;
-  var render = () => {
+    ).join("")}</nav>`;
+  };
+  var render = (options = {}) => {
+    const animate = options.animate === true;
     if (!state.root) return;
     state.root.dataset.theme = resolveTheme(state.settings.theme);
     const app = state.root.querySelector(".rh-app");
@@ -1442,6 +1896,10 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
     <main class="rh-main">${banner}${viewHtml()}</main>
     ${dockHtml()}
   `;
+    const view = app.querySelector(".rh-view");
+    if (view && animate) {
+      view.classList.add("is-animating");
+    }
   };
   var toast = (message) => {
     if (!state.root) return;
@@ -1471,6 +1929,64 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
       render();
     }
   };
+  var patchBle = (patch) => {
+    state.ble = { ...state.ble, ...patch };
+  };
+  var refreshBleState = async () => {
+    try {
+      const result = await getBleState();
+      patchBle({
+        available: true,
+        checked: true,
+        supported: !!result.supported,
+        enabled: !!result.enabled,
+        connected: !!result.connected,
+        deviceName: result.deviceName || "",
+        address: result.address || "",
+        bpm: typeof result.bpm === "number" ? result.bpm : -1,
+        lastTs: typeof result.lastTs === "number" ? result.lastTs : 0,
+        contact: !!result.contact,
+        phase: result.connected ? "connected" : state.ble.phase === "scanning" ? "scanning" : "idle"
+      });
+    } catch (error) {
+      patchBle({ available: false, checked: true });
+    }
+    return state.ble;
+  };
+  var onBleDevices = (payload) => {
+    const devices = Array.isArray(payload.devices) ? payload.devices : [];
+    patchBle({ devices });
+    if (state.view === "live") render();
+  };
+  var onBleState = (payload) => {
+    const phase = payload.state || "idle";
+    patchBle({
+      phase,
+      connected: !!payload.connected,
+      deviceName: payload.deviceName || state.ble.deviceName,
+      address: payload.address || state.ble.address,
+      message: payload.message || "",
+      bpm: payload.connected ? state.ble.bpm : -1
+    });
+    if (phase === "connected") {
+      patchBle({ devices: [] });
+    }
+    if (state.view === "live" || phase === "connected" || phase === "disconnected") {
+      render();
+    }
+  };
+  var onBleSample = (payload) => {
+    patchBle({
+      bpm: typeof payload.bpm === "number" ? payload.bpm : -1,
+      lastTs: typeof payload.ts === "number" ? payload.ts : Date.now(),
+      contact: !!payload.contact,
+      connected: true,
+      phase: "connected"
+    });
+    if (state.view === "live") {
+      applyLiveBpm(state.root, state.ble);
+    }
+  };
   var scrollTop = () => {
     const main = state.root && state.root.querySelector(".rh-main");
     if (main) main.scrollTop = 0;
@@ -1481,10 +1997,71 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
     const act = target.dataset.act;
     const value = target.dataset.value;
     switch (act) {
+      case "close-app":
+        try {
+          if (state.roche && state.roche.ui && typeof state.roche.ui.closeApp === "function") {
+            state.roche.ui.closeApp();
+            return;
+          }
+        } catch (error) {
+        }
+        toast("当前宿主不支持关闭插件");
+        return;
+      case "open-live":
+        state.view = "live";
+        render({ animate: true });
+        refreshBleState().then(() => render());
+        return;
+      case "back":
+        state.view = "overview";
+        render({ animate: true });
+        scrollTop();
+        return;
+      case "ble-scan":
+        patchBle({ phase: "scanning", devices: [], message: "" });
+        if (state.view === "live") render();
+        try {
+          await startScan();
+        } catch (error) {
+          patchBle({ phase: "error", message: error && error.message || "扫描失败" });
+          if (state.view === "live") render();
+        }
+        return;
+      case "ble-stop-scan":
+        try {
+          await stopScan();
+        } catch (error) {
+        }
+        patchBle({ phase: "idle" });
+        if (state.view === "live") render();
+        return;
+      case "ble-connect":
+        patchBle({
+          phase: "connecting",
+          deviceName: target.dataset.name || "",
+          address: target.dataset.address || "",
+          message: ""
+        });
+        if (state.view === "live") render();
+        try {
+          await connect(target.dataset.address, target.dataset.name);
+        } catch (error) {
+          patchBle({ phase: "error", message: error && error.message || "连接失败" });
+          if (state.view === "live") render();
+        }
+        return;
+      case "ble-disconnect":
+        try {
+          await disconnect();
+        } catch (error) {
+        }
+        patchBle({ phase: "idle", connected: false, bpm: -1, message: "" });
+        if (state.view === "live") render();
+        return;
       case "nav":
         if (state.view === value) return;
         state.view = value;
-        render();
+        render({ animate: true });
         scrollTop();
         return;
       case "refresh":
@@ -1592,6 +2169,17 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
     render();
     state.status = await probe();
     render();
+    try {
+      state.unsubscribeBle = await subscribe({
+        onDevices: onBleDevices,
+        onState: onBleState,
+        onSample: onBleSample
+      });
+    } catch (error) {
+      state.unsubscribeBle = null;
+    }
+    await refreshBleState();
+    render();
     if (state.status.available && state.status.allGranted) {
       await refresh();
     }
@@ -1608,6 +2196,13 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
     if (window.matchMedia && state.onSchemeChange) {
       const query = window.matchMedia("(prefers-color-scheme: light)");
       if (query.removeEventListener) query.removeEventListener("change", state.onSchemeChange);
+    }
+    if (state.unsubscribeBle) {
+      try {
+        state.unsubscribeBle();
+      } catch (error) {
+      }
+      state.unsubscribeBle = null;
     }
     if (state.root && state.onClick) {
       state.root.removeEventListener("click", state.onClick);

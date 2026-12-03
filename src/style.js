@@ -102,7 +102,7 @@ ${R} .rh-chip {
   gap: 6px;
   transition: transform 0.09s ease;
 }
-${R} .rh-chip:active { transform: scale(0.96); }
+${R} .rh-chip:active { background: var(--rh-card-strong); }
 ${R} .rh-chip i {
   width: 7px; height: 7px; border-radius: 50%;
   background: var(--rh-sub); flex: 0 0 auto;
@@ -121,8 +121,12 @@ ${R} .rh-main {
 }
 
 ${R} .rh-view {
-  animation: rh-rise 0.22s ease both;
   padding-bottom: 18px;
+}
+
+/* 只有切换 tab 时才播放入场动效，页内重渲染不重播 */
+${R} .rh-view.is-animating {
+  animation: rh-rise 0.22s ease both;
 }
 
 /* 视图内除顶部栏外的块统一左右留白 */
@@ -219,7 +223,7 @@ ${R} .rh-metric {
   padding: 14px;
   transition: transform 0.09s ease, background 0.16s ease;
 }
-${R} .rh-metric:active { transform: scale(0.985); background: var(--rh-card-strong); }
+${R} .rh-metric:active { background: var(--rh-card-strong); }
 ${R} .rh-metric-top { display: flex; align-items: center; justify-content: space-between; }
 ${R} .rh-metric-label { font-size: 12px; color: var(--rh-sub); }
 ${R} .rh-metric-emoji { font-size: 13px; opacity: 0.85; }
@@ -259,7 +263,7 @@ ${R} .rh-dock-item {
   display: flex; flex-direction: column; align-items: center; gap: 5px;
   transition: transform 0.09s ease, color 0.16s ease;
 }
-${R} .rh-dock-item:active { transform: scale(0.94); }
+${R} .rh-dock-item:active { opacity: 0.6; }
 ${R} .rh-dock-item.is-active { color: var(--rh-accent); }
 ${R} .rh-dock-item.is-active .rh-dock-ico { background: var(--rh-accent-soft); }
 ${R} .rh-dock-ico {
@@ -275,7 +279,7 @@ ${R} .rh-pill {
   color: var(--rh-sub); border-radius: 999px; padding: 8px 14px; font-size: 12px;
   transition: transform 0.09s ease;
 }
-${R} .rh-pill:active { transform: scale(0.96); }
+${R} .rh-pill:active { opacity: 0.75; }
 ${R} .rh-pill.is-active {
   color: #04121A;
   background: linear-gradient(135deg, var(--rh-blue), var(--rh-accent));
@@ -356,7 +360,7 @@ ${R} .rh-btn {
   border-radius: 13px; padding: 10px 14px; font-size: 12px;
   transition: transform 0.09s ease;
 }
-${R} .rh-btn:active { transform: scale(0.97); }
+${R} .rh-btn:active { opacity: 0.7; }
 ${R} .rh-btn-primary {
   border-color: transparent; color: #04121A; font-weight: 600;
   background: linear-gradient(135deg, var(--rh-blue), var(--rh-accent));
@@ -397,6 +401,159 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
   from { opacity: 0; transform: translate(-50%, 6px); }
   to { opacity: 1; transform: translate(-50%, 0); }
 }
+
+/* ---------- 顶部退出入口 ---------- */
+${R} .rh-greet {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: opacity 0.12s ease;
+}
+${R} .rh-greet:active { opacity: 0.6; }
+
+${R} .rh-hero-btn {
+  width: auto;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+${R} .rh-hero-foot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--rh-accent);
+}
+${R} .rh-hero-foot span { color: var(--rh-sub); }
+
+${R} .rh-metric-ico { color: var(--rh-sub); display: inline-flex; }
+
+${R} .rh-updated {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px;
+  font-size: 10px;
+  color: var(--rh-sub);
+  opacity: 0.8;
+}
+
+/* ---------- 实时心率页 ---------- */
+${R} .rh-back {
+  border: 0;
+  background: transparent;
+  color: var(--rh-sub);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px 4px 0;
+  font-size: 13px;
+  transition: opacity 0.12s ease;
+}
+${R} .rh-back:active { opacity: 0.6; }
+
+${R} .rh-live-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 16px;
+  background:
+    radial-gradient(85% 130% at 20% 0%, rgba(255, 77, 109, 0.16), transparent 62%),
+    var(--rh-card);
+}
+${R} .rh-live-ring-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+${R} .rh-live-bpm { display: none; }
+${R} .rh-live-meta { flex: 1; min-width: 0; }
+${R} .rh-live-device {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+${R} .rh-live-sub {
+  font-size: 11px;
+  color: var(--rh-sub);
+  margin-top: 6px;
+  line-height: 1.6;
+}
+${R} .rh-live-actions { margin-top: 12px; display: flex; gap: 8px; }
+${R} .rh-live-msg {
+  font-size: 12px;
+  color: var(--rh-warn);
+  line-height: 1.6;
+}
+
+${R} .rh-devices { display: flex; flex-direction: column; gap: 8px; }
+${R} .rh-device {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--rh-border);
+  background: var(--rh-card-strong);
+  border-radius: 14px;
+  padding: 11px 12px;
+  color: var(--rh-text);
+  transition: background 0.12s ease;
+}
+${R} .rh-device:active { background: var(--rh-track); }
+${R} .rh-device-ico { color: var(--rh-accent); display: inline-flex; flex: 0 0 auto; }
+${R} .rh-device-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+${R} .rh-device-name {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+${R} .rh-device-addr {
+  font-size: 10px;
+  color: var(--rh-sub);
+  font-variant-numeric: tabular-nums;
+}
+${R} .rh-device-go { color: var(--rh-sub); display: inline-flex; flex: 0 0 auto; }
+${R} .rh-signal { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; flex: 0 0 auto; }
+${R} .rh-signal i {
+  width: 3px;
+  border-radius: 2px;
+  background: var(--rh-track);
+  display: block;
+}
+${R} .rh-signal i.is-on { background: var(--rh-accent); }
+
+${R} .rh-guide { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+${R} .rh-guide-step { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--rh-sub); }
+${R} .rh-guide-step i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--rh-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--rh-text);
+  flex: 0 0 auto;
+}
+${R} .rh-history { margin-top: 12px; font-size: 12px; color: var(--rh-sub); }
+${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
 
 @media (prefers-reduced-motion: reduce) {
   ${R} .rh-view, ${R} .rh-ring-arc, ${R} .rh-toast { animation: none; }

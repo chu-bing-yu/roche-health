@@ -237,6 +237,55 @@ try {
   const snapshotObj = JSON.parse(snapshot || '{}');
   check('health_today 工具返回可用数据', snapshotObj.available === true && typeof snapshotObj.steps === 'number', `steps=${snapshotObj.steps}`);
 
+  // 图标不再是彩色 emoji
+  const emojiCount = await client.evaluate(
+    "(function(){var t=document.querySelector('.roche-plugin-roche-health');if(!t)return -1;var m=t.textContent.match(/[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}]/gu);return m?m.length:0})()"
+  );
+  check('页面内无 emoji 图标', emojiCount === 0, emojiCount);
+
+  // 回到概览再点心率卡
+  check('回到概览页', await tap(client, '[data-act="nav"][data-value="overview"]'));
+  check('点击心率卡进入实时页', await tap(client, '[data-act="open-live"]'));
+  const liveRendered = await waitFor(client, "!!document.querySelector('.rh-live')", 6000);
+  check('实时心率页渲染', !!liveRendered);
+
+  // 扫描 → 设备列表
+  check('点击扫描手环', await tap(client, '[data-act="ble-scan"]'));
+  const deviceShown = await waitFor(client, "document.querySelectorAll('.rh-device').length > 0", 6000);
+  check('扫描后出现设备', !!deviceShown);
+
+  // 连接 → BPM
+  check('点击设备发起连接', await tap(client, '.rh-device'));
+  const bpmShown = await waitFor(
+    client,
+    "(function(){var el=document.querySelector('.rh-ring-value');return !!(el && /[1-9]/.test(el.textContent))})()",
+    8000
+  );
+  check('连接后显示实时 BPM', !!bpmShown);
+
+  // 断开
+  check('点击断开连接', await tap(client, '[data-act="ble-disconnect"]'));
+  const disconnected = await waitFor(client, "!!document.querySelector('[data-act=\"ble-scan\"]')", 5000);
+  check('断开后回到扫描态', !!disconnected);
+
+  // 返回概览
+  check('点击返回概览', await tap(client, '[data-act="back"]'));
+  const backToOverview = await waitFor(client, "!!document.querySelector('.rh-overview')", 5000);
+  check('返回到概览页', !!backToOverview);
+
+  // 页内操作不播放入场动画
+  check('点击指标胶囊（页内操作）', await tap(client, '[data-act="nav"][data-value="trends"]'));
+  await tap(client, '[data-act="metric"][data-value="sleep"]');
+  const animating = await client.evaluate(
+    "document.querySelectorAll('.rh-view.is-animating').length"
+  );
+  check('页内重渲染不重播入场动画', animating === 0, animating);
+
+  // 左上角退出
+  check('点击左上角问候语', await tap(client, '[data-act="nav"][data-value="overview"]') && await tap(client, '.rh-greet'));
+  const closed = await client.evaluate('window.__previewState.closed === true');
+  check('点击问候语调用 closeApp', closed === true);
+
   const bridgeCalls = await client.evaluate('JSON.stringify(window.__previewState.calls||[])');
   check('原生桥被调用 readDaily', String(bridgeCalls).includes('readDaily'));
 

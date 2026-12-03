@@ -49,7 +49,9 @@
     ui: {
       toast: (message) => console.log('[toast]', message),
       confirm: () => Promise.resolve(true),
-      closeApp: () => {}
+      closeApp: () => {
+        window.__previewState.closed = true;
+      }
     }
   };
 
@@ -98,7 +100,92 @@
     }
   };
 
+  /* ---------------- BLE mock ---------------- */
+  const listeners = { hrDevices: [], hrState: [], hrSample: [] };
+  const emit = (event, payload) => {
+    (listeners[event] || []).forEach((callback) => {
+      try {
+        callback(payload);
+      } catch (error) {
+        console.error(error);
+      }
+    });
+  };
+
+  const fakeDevice = { name: 'HUAWEI Band 9', address: 'C4:2F:90:1A:2B:3C', rssi: -57 };
+  let bleConnected = false;
+  let bleBpm = 76;
+  let bleTimer = null;
+
+  const stopBleTimer = () => {
+    if (bleTimer) {
+      clearInterval(bleTimer);
+      bleTimer = null;
+    }
+  };
+
+  Object.assign(HealthBridge, {
+    addListener(event, callback) {
+      if (!listeners[event]) listeners[event] = [];
+      listeners[event].push(callback);
+      return Promise.resolve({
+        remove: () => {
+          listeners[event] = (listeners[event] || []).filter((item) => item !== callback);
+        }
+      });
+    },
+    getBleState() {
+      return Promise.resolve({
+        supported: true,
+        enabled: true,
+        connected: bleConnected,
+        deviceName: bleConnected ? fakeDevice.name : '',
+        address: bleConnected ? fakeDevice.address : '',
+        bpm: bleConnected ? bleBpm : -1,
+        lastTs: Date.now(),
+        contact: true
+      });
+    },
+    startHeartRateScan() {
+      window.__previewState.calls.push('startHeartRateScan');
+      setTimeout(() => emit('hrDevices', { devices: [fakeDevice] }), 200);
+      return Promise.resolve({ started: true });
+    },
+    stopHeartRateScan() {
+      return Promise.resolve({ stopped: true });
+    },
+    connectHeartRate(options) {
+      window.__previewState.calls.push('connectHeartRate');
+      const name = (options && options.name) || fakeDevice.name;
+
+      setTimeout(() => {
+        bleConnected = true;
+        emit('hrState', {
+          state: 'connected',
+          connected: true,
+          deviceName: name,
+          address: (options && options.address) || fakeDevice.address
+        });
+
+        stopBleTimer();
+        bleTimer = setInterval(() => {
+          bleBpm = 68 + Math.round(Math.random() * 18);
+          emit('hrSample', { bpm: bleBpm, contact: true, ts: Date.now() });
+        }, 900);
+      }, 250);
+
+      return Promise.resolve({ connecting: true });
+    },
+    disconnectHeartRate() {
+      stopBleTimer();
+      bleConnected = false;
+      emit('hrState', { state: 'idle', connected: false, deviceName: '', address: '' });
+      return Promise.resolve({ disconnected: true });
+    }
+  });
+
   window.Capacitor = { Plugins: { HealthBridge } };
+  window.__previewBle = { emit, listeners };
 
   window.RochePlugin = {
     register(plugin) {

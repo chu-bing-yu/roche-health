@@ -24,6 +24,47 @@ export const previousRow = (cache) => {
   return null;
 };
 
+/**
+ * 睡眠取「昨夜」：今天通常还没有睡眠记录，优先今天，否则回退最近一条有效记录（限 2 天内）。
+ * 返回 { minutes, date, isLastNight }
+ */
+export const sleepSnapshot = (cache) => {
+  if (!cache || !Array.isArray(cache.days) || !cache.days.length) {
+    return { minutes: null, date: '', isLastNight: false };
+  }
+
+  const rows = cache.days.slice();
+  const today = todayKey();
+  const todayRow = rows.find((row) => row && row.date === today);
+
+  if (todayRow && typeof todayRow.sleepMinutes === 'number' && todayRow.sleepMinutes > 0) {
+    return { minutes: todayRow.sleepMinutes, date: today, isLastNight: true };
+  }
+
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const row = rows[index];
+    if (!row || typeof row.sleepMinutes !== 'number' || row.sleepMinutes <= 0) continue;
+
+    const value = parseKey(row.date);
+    if (!value) continue;
+
+    const ageDays = Math.floor((Date.now() - value.getTime()) / 86400000);
+    if (ageDays <= 2) {
+      return { minutes: row.sleepMinutes, date: row.date, isLastNight: ageDays <= 1 };
+    }
+
+    break;
+  }
+
+  return { minutes: null, date: '', isLastNight: false };
+};
+
+const parseKey = (key) => {
+  const parts = String(key || '').split('-').map(Number);
+  if (parts.length !== 3 || !parts[0]) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+};
+
 export const metricValue = (row, metric) => {
   if (!row) return null;
 

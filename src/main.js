@@ -1,12 +1,15 @@
 import { css } from './style.js';
+import { icon } from './icons.js';
 import * as bridge from './bridge.js';
 import { loadSettings, saveSettings, loadCache, saveCache, clearCache, DEFAULT_SETTINGS } from './store.js';
 import { renderOverview } from './views/overview.js';
 import { renderTrends } from './views/trends.js';
 import { renderRecords } from './views/records.js';
 import { renderSettings } from './views/settings.js';
+import { renderLive, applyLiveBpm } from './views/live.js';
 import { buildContext, buildSnapshot } from './chat.js';
 import { exportCsv, exportJson } from './exporter.js';
+import * as bleBridge from './ble.js';
 import { todayKey } from './format.js';
 
 const ROOT = 'roche-plugin-roche-health';
@@ -14,10 +17,10 @@ const VERSION = typeof __VERSION__ === 'string' ? __VERSION__ : '0.0.0';
 const REFRESH_INTERVAL = 5 * 60 * 1000;
 
 const DOCK = [
-  { id: 'overview', label: '概览', icon: '🫀' },
-  { id: 'trends', label: '趋势', icon: '📈' },
-  { id: 'records', label: '记录', icon: '🗓️' },
-  { id: 'settings', label: '设置', icon: '⚙️' }
+  { id: 'overview', label: '概览', icon: 'overview' },
+  { id: 'trends', label: '趋势', icon: 'trends' },
+  { id: 'records', label: '记录', icon: 'records' },
+  { id: 'settings', label: '设置', icon: 'settings' }
 ];
 
 const state = {
@@ -35,7 +38,23 @@ const state = {
   error: '',
   timer: null,
   onClick: null,
-  onSchemeChange: null
+  onSchemeChange: null,
+  unsubscribeBle: null,
+  ble: {
+    available: false,
+    checked: false,
+    supported: false,
+    enabled: false,
+    connected: false,
+    deviceName: '',
+    address: '',
+    bpm: -1,
+    lastTs: 0,
+    contact: false,
+    phase: 'idle',
+    message: '',
+    devices: []
+  }
 };
 
 const resolveTheme = (preference) => {
@@ -64,6 +83,9 @@ const latestDate = () => {
 };
 
 const viewHtml = () => {
+  if (state.view === 'live') {
+    return renderLive({ ble: state.ble, cache: state.cache });
+  }
   if (state.view === 'trends') {
     return renderTrends({ cache: state.cache, view: state });
   }
@@ -81,15 +103,19 @@ const viewHtml = () => {
   return renderOverview({ cache: state.cache, status: state.status });
 };
 
-const dockHtml = () =>
-  `<nav class="rh-dock">${DOCK.map(
+const dockHtml = () => {
+  if (state.view === 'live') return '';
+
+  return `<nav class="rh-dock">${DOCK.map(
     (item) => `<button class="rh-dock-item${state.view === item.id ? ' is-active' : ''}" data-act="nav" data-value="${item.id}">
-      <span class="rh-dock-ico">${item.icon}</span>
+      <span class="rh-dock-ico">${icon(item.icon, { size: 18 })}</span>
       <span>${item.label}</span>
     </button>`
   ).join('')}</nav>`;
+};
 
-const render = () => {
+const render = (options = {}) => {
+  const animate = options.animate === true;
   if (!state.root) return;
 
   state.root.dataset.theme = resolveTheme(state.settings.theme);
@@ -111,6 +137,11 @@ const render = () => {
     <main class="rh-main">${banner}${viewHtml()}</main>
     ${dockHtml()}
   `;
+
+  const view = app.querySelector('.rh-view');
+  if (view && animate) {
+    view.classList.add('is-animating');
+  }
 };
 
 const toast = (message) => {
@@ -145,6 +176,74 @@ const refresh = async () => {
   }
 };
 
+const patchBle = (patch) => {
+  state.ble = { ...state.ble, ...patch };
+};
+
+const refreshBleState = async () => {
+  try {
+    const result = await bleBridge.getBleState();
+    patchBle({
+      available: true,
+      checked: true,
+      supported: !!result.supported,
+      enabled: !!result.enabled,
+      connected: !!result.connected,
+      deviceName: result.deviceName || '',
+      address: result.address || '',
+      bpm: typeof result.bpm === 'number' ? result.bpm : -1,
+      lastTs: typeof result.lastTs === 'number' ? result.lastTs : 0,
+      contact: !!result.contact,
+      phase: result.connected ? 'connected' : state.ble.phase === 'scanning' ? 'scanning' : 'idle'
+    });
+  } catch (error) {
+    patchBle({ available: false, checked: true });
+  }
+
+  return state.ble;
+};
+
+const onBleDevices = (payload) => {
+  const devices = Array.isArray(payload.devices) ? payload.devices : [];
+  patchBle({ devices });
+  if (state.view === 'live') render();
+};
+
+const onBleState = (payload) => {
+  const phase = payload.state || 'idle';
+
+  patchBle({
+    phase,
+    connected: !!payload.connected,
+    deviceName: payload.deviceName || state.ble.deviceName,
+    address: payload.address || state.ble.address,
+    message: payload.message || '',
+    bpm: payload.connected ? state.ble.bpm : -1
+  });
+
+  if (phase === 'connected') {
+    patchBle({ devices: [] });
+  }
+
+  if (state.view === 'live' || phase === 'connected' || phase === 'disconnected') {
+    render();
+  }
+};
+
+const onBleSample = (payload) => {
+  patchBle({
+    bpm: typeof payload.bpm === 'number' ? payload.bpm : -1,
+    lastTs: typeof payload.ts === 'number' ? payload.ts : Date.now(),
+    contact: !!payload.contact,
+    connected: true,
+    phase: 'connected'
+  });
+
+  if (state.view === 'live') {
+    applyLiveBpm(state.root, state.ble);
+  }
+};
+
 const scrollTop = () => {
   const main = state.root && state.root.querySelector('.rh-main');
   if (main) main.scrollTop = 0;
@@ -158,10 +257,81 @@ const onClick = async (event) => {
   const value = target.dataset.value;
 
   switch (act) {
+    case 'close-app':
+      try {
+        if (state.roche && state.roche.ui && typeof state.roche.ui.closeApp === 'function') {
+          state.roche.ui.closeApp();
+          return;
+        }
+      } catch (error) {
+        // 降级到提示
+      }
+      toast('当前宿主不支持关闭插件');
+      return;
+
+    case 'open-live':
+      state.view = 'live';
+      render({ animate: true });
+      refreshBleState().then(() => render());
+      return;
+
+    case 'back':
+      state.view = 'overview';
+      render({ animate: true });
+      scrollTop();
+      return;
+
+    case 'ble-scan':
+      patchBle({ phase: 'scanning', devices: [], message: '' });
+      if (state.view === 'live') render();
+      try {
+        await bleBridge.startScan();
+      } catch (error) {
+        patchBle({ phase: 'error', message: (error && error.message) || '扫描失败' });
+        if (state.view === 'live') render();
+      }
+      return;
+
+    case 'ble-stop-scan':
+      try {
+        await bleBridge.stopScan();
+      } catch (error) {
+        // 忽略
+      }
+      patchBle({ phase: 'idle' });
+      if (state.view === 'live') render();
+      return;
+
+    case 'ble-connect':
+      patchBle({
+        phase: 'connecting',
+        deviceName: target.dataset.name || '',
+        address: target.dataset.address || '',
+        message: ''
+      });
+      if (state.view === 'live') render();
+      try {
+        await bleBridge.connect(target.dataset.address, target.dataset.name);
+      } catch (error) {
+        patchBle({ phase: 'error', message: (error && error.message) || '连接失败' });
+        if (state.view === 'live') render();
+      }
+      return;
+
+    case 'ble-disconnect':
+      try {
+        await bleBridge.disconnect();
+      } catch (error) {
+        // 忽略
+      }
+      patchBle({ phase: 'idle', connected: false, bpm: -1, message: '' });
+      if (state.view === 'live') render();
+      return;
+
     case 'nav':
       if (state.view === value) return;
       state.view = value;
-      render();
+      render({ animate: true });
       scrollTop();
       return;
 
@@ -290,6 +460,19 @@ const mount = async (container, roche) => {
   state.status = await bridge.probe();
   render();
 
+  try {
+    state.unsubscribeBle = await bleBridge.subscribe({
+      onDevices: onBleDevices,
+      onState: onBleState,
+      onSample: onBleSample
+    });
+  } catch (error) {
+    state.unsubscribeBle = null;
+  }
+
+  await refreshBleState();
+  render();
+
   if (state.status.available && state.status.allGranted) {
     await refresh();
   }
@@ -309,6 +492,15 @@ const unmount = (container) => {
   if (window.matchMedia && state.onSchemeChange) {
     const query = window.matchMedia('(prefers-color-scheme: light)');
     if (query.removeEventListener) query.removeEventListener('change', state.onSchemeChange);
+  }
+
+  if (state.unsubscribeBle) {
+    try {
+      state.unsubscribeBle();
+    } catch (error) {
+      // 忽略
+    }
+    state.unsubscribeBle = null;
   }
 
   if (state.root && state.onClick) {

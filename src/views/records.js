@@ -1,3 +1,4 @@
+import { icon } from '../icons.js';
 import {
   fmtSteps,
   fmtSleep,
@@ -29,10 +30,10 @@ const dateStrip = (cache, selected) => {
     .join('');
 };
 
-const row = ({ icon, title, desc, value, unit, muted }) => `
+const row = ({ ico, title, desc, value, unit, muted }) => `
   <div class="rh-row${muted ? ' rh-row-muted' : ''}">
     <div class="rh-row-left">
-      <span class="rh-row-ico">${icon}</span>
+      <span class="rh-row-ico">${icon(ico, { size: 16 })}</span>
       <div>
         <div class="rh-row-title">${title}</div>
         <div class="rh-row-desc">${desc}</div>
@@ -71,18 +72,18 @@ export const renderRecords = ({ cache, view }) => {
       <div class="rh-dates">${dateStrip(cache, selected)}</div>
 
       <div class="rh-card">
-        ${row({ icon: '👟', title: '步数', desc: '目标 8000 步', value: fmtSteps(record.steps), unit: '步', muted: missing('steps') })}
-        ${row({ icon: '🌙', title: '睡眠', desc: '目标 8 小时', value: fmtSleep(record.sleepMinutes), unit: '', muted: missing('sleepMinutes') })}
+        ${row({ ico: 'steps', title: '步数', desc: '目标 8000 步', value: fmtSteps(record.steps), unit: '步', muted: missing('steps') })}
+        ${row({ ico: 'sleep', title: '睡眠', desc: '目标 8 小时', value: fmtSleep(record.sleepMinutes), unit: '', muted: missing('sleepMinutes') })}
         ${row({
-          icon: '❤️',
+          ico: 'heart',
           title: '心率',
           desc: missing('heartAvg') ? '未授权或无记录' : `区间 ${fmtBpm(record.heartMin)} - ${fmtBpm(record.heartMax)} bpm`,
           value: fmtBpm(record.heartAvg),
           unit: 'bpm',
           muted: missing('heartAvg')
         })}
-        ${row({ icon: '🫁', title: '血氧', desc: '当日平均', value: fmtSpo2(record.spo2), unit: '%', muted: missing('spo2') })}
-        ${row({ icon: '⚖️', title: '体重', desc: '当日最后一次', value: fmtWeight(record.weightKg), unit: 'kg', muted: missing('weightKg') })}
+        ${row({ ico: 'spo2', title: '血氧', desc: '当日平均', value: fmtSpo2(record.spo2), unit: '%', muted: missing('spo2') })}
+        ${row({ ico: 'weight', title: '体重', desc: '当日最后一次', value: fmtWeight(record.weightKg), unit: 'kg', muted: missing('weightKg') })}
       </div>
 
       <div class="rh-card">
