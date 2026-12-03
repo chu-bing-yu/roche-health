@@ -76,8 +76,8 @@
         allGranted: permissionGranted
       });
     },
-    requestPermissions() {
-      window.__previewState.calls.push('requestPermissions');
+    requestHealthPermissions() {
+      window.__previewState.calls.push('requestHealthPermissions');
       permissionGranted = true;
       window.__previewState.permissionGranted = true;
       return Promise.resolve({ granted, allGranted: true });

@@ -203,7 +203,7 @@ const onClick = async (event) => {
 
     case 'grant':
       try {
-        await bridge.requestPermissions();
+        await bridge.requestHealthPermissions();
         state.status = await bridge.probe();
         toast(state.status.allGranted ? '已获得全部授权' : '授权已更新');
         if (state.status.allGranted) await refresh();

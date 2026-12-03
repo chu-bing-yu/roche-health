@@ -75,7 +75,7 @@ export const probe = async () => {
   }
 };
 
-export const requestPermissions = () => call('requestPermissions', {}, '请求健康授权');
+export const requestHealthPermissions = () => call('requestHealthPermissions', {}, '请求健康授权');
 
 export const openHealthSettings = () => call('openHealthSettings', {}, '打开 Health Connect');
 

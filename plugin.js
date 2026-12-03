@@ -464,7 +464,7 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
       };
     }
   };
-  var requestPermissions = () => call("requestPermissions", {}, "请求健康授权");
+  var requestHealthPermissions = () => call("requestHealthPermissions", {}, "请求健康授权");
   var openHealthSettings = () => call("openHealthSettings", {}, "打开 Health Connect");
   var readDaily = (days = 7) => call("readDaily", { days }, "读取健康数据");
 
@@ -1519,7 +1519,7 @@ ${R}[data-theme="light"] .rh-toast { background: rgba(11, 15, 20, 0.9); }
         return;
       case "grant":
         try {
-          await requestPermissions();
+          await requestHealthPermissions();
           state.status = await probe();
           toast(state.status.allGranted ? "已获得全部授权" : "授权已更新");
           if (state.status.allGranted) await refresh();
