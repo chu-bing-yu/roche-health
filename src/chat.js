@@ -104,31 +104,12 @@ export const buildContext = ({ cache, settings, ble }) => {
   if (!fresh && !live) return null;
 
   const values = buildValues(cache, inject, ble);
+
+  // 除日期与来源外没有任何指标值时，不注入只有标题和说明的空壳
+  const metricKeys = Object.keys(values).filter((key) => key !== 'date' && key !== 'source');
+  if (!metricKeys.length) return null;
+
   return renderTemplate(inject.template, values);
 };
 
-/** 供 chat.tools 使用的结构化摘要 */
-export const buildSnapshot = ({ cache, ble }) => {
-  const row = cache ? todayRow(cache) : null;
-  const live = isLiveHeart(ble);
 
-  if (!row && !live) return { available: false };
-
-  return {
-    available: true,
-    date: row ? row.date : todayKey(),
-    steps: row && typeof row.steps === 'number' ? row.steps : null,
-    sleepMinutes: (() => {
-      const sleep = sleepSnapshot(cache);
-      return typeof sleep.minutes === 'number' ? sleep.minutes : null;
-    })(),
-    liveHeartRate: live ? ble.bpm : null,
-    heartAvg: row && typeof row.heartAvg === 'number' ? row.heartAvg : null,
-    heartMin: row && typeof row.heartMin === 'number' ? row.heartMin : null,
-    heartMax: row && typeof row.heartMax === 'number' ? row.heartMax : null,
-    restingHeartRate: cache && cache.restingHeartRate > 0 ? cache.restingHeartRate : null,
-    spo2: row && typeof row.spo2 === 'number' ? row.spo2 : null,
-    weightKg: row && typeof row.weightKg === 'number' ? row.weightKg : null,
-    fetchedAt: cache ? cache.fetchedAt || null : null
-  };
-};

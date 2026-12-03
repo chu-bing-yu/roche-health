@@ -1,7 +1,7 @@
 {
   "id": "roche-health",
   "name": "Roche 健康",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "读取 Health Connect 的步数、睡眠、心率、血氧、体重，展示今日概览与趋势，并可把健康概况注入主聊天。",
   "author": "chu-bing-yu",
   "entry": "https://raw.githubusercontent.com/chu-bing-yu/roche-health/main/plugin.js",

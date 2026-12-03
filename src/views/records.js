@@ -6,7 +6,9 @@ import {
   fmtSpo2,
   fmtWeight,
   monthDay,
-  weekday
+  weekday,
+  fmtClock,
+  fmtDurationShort
 } from '../format.js';
 import { findRow } from '../derive.js';
 import { renderCalendar } from './calendar.js';
@@ -44,6 +46,16 @@ export const renderRecords = ({ cache, view }) => {
   const record = findRow(cache, selected) || {};
   const missing = (key) => typeof record[key] !== 'number';
 
+  const sleepDesc = (() => {
+    const parts = [];
+    const start = fmtClock(record.sleepStart);
+    const end = fmtClock(record.sleepEnd);
+    if (start && end) parts.push(`${start}–${end}`);
+    const deep = fmtDurationShort(record.sleepDeepMinutes);
+    if (deep) parts.push(`深睡 ${deep}`);
+    return parts.length ? parts.join(' · ') : '目标 8 小时';
+  })();
+
   return `
     <div class="rh-view">
       <div class="rh-top">
@@ -61,7 +73,7 @@ export const renderRecords = ({ cache, view }) => {
         ${row({
           ico: 'sleep',
           title: '睡眠',
-          desc: '目标 8 小时',
+          desc: sleepDesc,
           value: fmtSleep(record.sleepMinutes),
           unit: '',
           muted: missing('sleepMinutes')

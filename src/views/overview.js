@@ -10,7 +10,11 @@ import {
   monthDay,
   weekday,
   greeting,
-  fmtTime
+  fmtTime,
+  fmtDistance,
+  fmtCalories,
+  fmtClock,
+  fmtDurationShort
 } from '../format.js';
 import { todayRow, previousRow, progress, healthSummary, sleepSnapshot, heartZone } from '../derive.js';
 
@@ -41,6 +45,23 @@ export const renderOverview = ({ cache, status, ble }) => {
     : `<button class="rh-chip is-off" data-act="go-settings"><i></i>未连接</button>`;
 
   const updated = cache && cache.fetchedAt ? fmtTime(cache.fetchedAt) : '尚未读取';
+
+  const stepsExtra = [
+    fmtDistance(today && today.distanceMeters),
+    fmtCalories(today && today.calories)
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const sleepExtra = (() => {
+    const parts = [];
+    const start = fmtClock(sleep.start);
+    const end = fmtClock(sleep.end);
+    if (start && end) parts.push(`${start}–${end}`);
+    const deep = fmtDurationShort(sleep.deep);
+    if (deep) parts.push(`深睡 ${deep}`);
+    return parts.join(' · ');
+  })();
 
   return `
     <div class="rh-view rh-overview">
@@ -86,6 +107,7 @@ export const renderOverview = ({ cache, status, ble }) => {
             <span class="rh-metric-ico">${icon('steps', { size: 16 })}</span>
           </div>
           <div class="rh-metric-value">${fmtSteps(steps)}<span>步</span></div>
+          ${stepsExtra ? `<div class="rh-metric-extra">${stepsExtra}</div>` : ''}
           <div class="rh-metric-foot">${trendHtml(steps, previous && previous.steps, '')}<span>较昨日</span></div>
           ${bar(progress(steps, stepsGoal))}
         </div>
@@ -96,6 +118,7 @@ export const renderOverview = ({ cache, status, ble }) => {
             <span class="rh-metric-ico">${icon('sleep', { size: 16 })}</span>
           </div>
           <div class="rh-metric-value">${fmtSleep(sleepMinutes)}</div>
+          ${sleepExtra ? `<div class="rh-metric-extra">${sleepExtra}</div>` : ''}
           <div class="rh-metric-foot">${trendHtml(sleepMinutes, previous && previous.sleepMinutes, '分')}<span>较前夜</span></div>
           ${bar(progress(sleepMinutes, sleepGoal))}
         </div>

@@ -16,7 +16,7 @@ import { renderTrends } from './views/trends.js';
 import { renderRecords } from './views/records.js';
 import { renderSettings } from './views/settings.js';
 import { renderLive, applyLiveBpm } from './views/live.js';
-import { buildContext, buildSnapshot } from './chat.js';
+import { buildContext } from './chat.js';
 import { exportCsv, exportJson } from './exporter.js';
 import * as bleBridge from './ble.js';
 import { todayKey } from './format.js';
@@ -673,21 +673,7 @@ const register = () => {
         } catch (error) {
           return null;
         }
-      },
-      tools: [
-        {
-          id: 'health_today',
-          description: '查询用户今天的健康数据（步数、睡眠、心率、血氧、体重）。仅在对话确实需要身体状态时调用。',
-          parameters: { type: 'object', properties: {} },
-          execute: () => {
-            try {
-              return buildSnapshot({ cache: state.cache, ble: state.ble });
-            } catch (error) {
-              return { available: false };
-            }
-          }
-        }
-      ]
+      }
     }
   });
 };

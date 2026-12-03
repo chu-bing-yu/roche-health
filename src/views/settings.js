@@ -59,6 +59,8 @@ export const renderSettings = ({ status, settings, cache, appVersion }) => {
     : INJECT_METRICS.slice();
   const injectTemplate = injectConfig.template || DEFAULT_TEMPLATE;
   const dayCount = cache && Array.isArray(cache.days) ? cache.days.length : 0;
+  const grantedCount = status && Array.isArray(status.granted) ? status.granted.length : 0;
+  const totalCount = status && typeof status.total === 'number' && status.total > 0 ? status.total : 6;
 
   return `
     <div class="rh-view">
@@ -88,9 +90,10 @@ export const renderSettings = ({ status, settings, cache, appVersion }) => {
               <div class="rh-row-desc">${statusText(status)}</div>
             </div>
           </div>
-          <div class="rh-row-value" style="font-size:12px">${status && status.granted ? status.granted.length : 0}/6</div>
+          <div class="rh-row-value" style="font-size:12px">${grantedCount}/${totalCount}</div>
         </div>
         <div class="rh-perms">${permissionList(status && status.granted)}</div>
+        <div class="rh-note">上面只列出常用 6 项；实际一次申请 ${totalCount} 项，含距离、卡路里、爬楼、HRV、体脂、血压、血糖、营养、饮水等，方便以后直接加卡片。</div>
         <div class="rh-actions">
           <button class="rh-btn rh-btn-primary" data-act="grant">请求授权</button>
           <button class="rh-btn" data-act="open-hc">打开 Health Connect</button>
@@ -125,6 +128,7 @@ export const renderSettings = ({ status, settings, cache, appVersion }) => {
               return `<button class="rh-perm rh-perm-toggle${on ? ' is-on' : ''}" data-act="inject-metric" data-value="${key}">${METRIC_LABEL[key]}</button>`;
             }).join('')}
           </div>
+          <div class="rh-note">未勾选的指标不会进入上下文，即使模板里写了对应占位符。</div>
         </div>
 
         <div class="rh-sub">

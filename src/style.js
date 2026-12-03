@@ -437,6 +437,16 @@ ${R} .rh-hero-foot span { color: var(--rh-sub); }
 
 ${R} .rh-metric-ico { color: var(--rh-sub); display: inline-flex; }
 
+${R} .rh-metric-extra {
+  margin-top: 6px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--rh-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 ${R} .rh-updated {
   display: inline-flex;
   align-items: center;

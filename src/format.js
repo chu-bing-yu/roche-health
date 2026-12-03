@@ -74,6 +74,33 @@ export const compare = (current, previous, unit = '') => {
 
 export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
+export const fmtDistance = (meters) => {
+  if (!isNum(meters) || meters <= 0) return '';
+  if (meters >= 1000) return `${(meters / 1000).toFixed(1)} km`;
+  return `${Math.round(meters)} m`;
+};
+
+export const fmtCalories = (kcal) => {
+  if (!isNum(kcal) || kcal <= 0) return '';
+  return `${Math.round(kcal)} kcal`;
+};
+
+export const fmtClock = (iso) => {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+};
+
+export const fmtDurationShort = (minutes) => {
+  if (!isNum(minutes) || minutes <= 0) return '';
+  const total = Math.round(minutes);
+  const hours = Math.floor(total / 60);
+  const rest = total % 60;
+  if (hours <= 0) return `${rest}m`;
+  return rest > 0 ? `${hours}h${rest}m` : `${hours}h`;
+};
+
 export const fmtTime = (timestamp) => {
   if (!timestamp) return '尚未读取';
   const date = new Date(timestamp);

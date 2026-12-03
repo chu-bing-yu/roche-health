@@ -61,6 +61,7 @@ export const probe = async () => {
       sdkStatus: (result && result.sdkStatus) || 'unavailable',
       granted: Array.isArray(result && result.granted) ? result.granted : [],
       allGranted: !!(result && result.allGranted),
+      total: result && typeof result.total === 'number' ? result.total : 0,
       error: result && result.error
     };
   } catch (error) {

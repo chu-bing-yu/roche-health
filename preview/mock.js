@@ -20,15 +20,43 @@
     const spo2 = Number((96.4 + wave * 1.2).toFixed(1));
     const weightKg = Number((69.4 + Math.cos(offset / 3) * 0.5).toFixed(1));
 
+    const bed = new Date(date);
+    bed.setHours(23, 10, 0, 0);
+    const wake = new Date(date);
+    wake.setDate(date.getDate() + 1);
+    wake.setHours(7, 5, 0, 0);
+
+    const safeSteps = Math.max(800, steps);
+    const safeSleep = Math.max(180, sleepMinutes);
+
     days.push({
       date: keyOf(date),
-      steps: Math.max(800, steps),
-      sleepMinutes: Math.max(180, sleepMinutes),
+      steps: safeSteps,
+      distanceMeters: Math.round(safeSteps * 0.72),
+      calories: Math.round(safeSteps * 0.042),
+      activeCalories: Math.round(safeSteps * 0.032),
+      floors: Math.round(2 + Math.abs(wave) * 6),
+      exerciseMinutes: Math.round(20 + Math.abs(wave) * 25),
+      sleepMinutes: safeSleep,
+      sleepStart: bed.toISOString(),
+      sleepEnd: wake.toISOString(),
+      sleepDeepMinutes: Math.round(safeSleep * 0.28),
+      sleepLightMinutes: Math.round(safeSleep * 0.5),
+      sleepRemMinutes: Math.round(safeSleep * 0.18),
+      sleepAwakeMinutes: Math.max(0, safeSleep - Math.round(safeSleep * 0.96)),
       heartAvg,
       heartMin: heartAvg - 14,
       heartMax: heartAvg + 42,
+      hrvMs: Math.round(42 + Math.abs(wave) * 18),
       spo2,
-      weightKg
+      respiratoryRate: Number((14.5 + wave * 0.8).toFixed(1)),
+      bodyTempC: Number((36.4 + wave * 0.2).toFixed(1)),
+      weightKg,
+      bodyFatPct: Number((18.2 + wave * 0.6).toFixed(1)),
+      leanMassKg: Number((weightKg * 0.82).toFixed(1)),
+      bmrKcal: Math.round(1500 + wave * 40),
+      systolic: Math.round(118 + wave * 3),
+      diastolic: Math.round(76 + wave * 2)
     });
   }
 
@@ -75,7 +103,8 @@
         available: true,
         sdkStatus: 'available',
         granted: permissionGranted ? granted : granted.slice(0, 2),
-        allGranted: permissionGranted
+        allGranted: permissionGranted,
+        total: 30
       });
     },
     requestHealthPermissions() {
@@ -91,11 +120,27 @@
     readDaily(options) {
       window.__previewState.calls.push(`readDaily:${(options && options.days) || 7}`);
       const size = Math.max(1, Math.min(MAX_DAYS, Number(options && options.days) || 7));
+      const slice = days.slice(-size);
+      const latest = slice[slice.length - 1];
+
       return Promise.resolve({
         fetchedAt: Date.now(),
         granted,
+        total: 30,
         restingHeartRate: 62,
-        days: days.slice(-size)
+        heightCm: 172,
+        lastSleep: latest
+          ? {
+              start: latest.sleepStart,
+              end: latest.sleepEnd,
+              totalMinutes: latest.sleepMinutes,
+              deepMinutes: latest.sleepDeepMinutes,
+              lightMinutes: latest.sleepLightMinutes,
+              remMinutes: latest.sleepRemMinutes,
+              awakeMinutes: latest.sleepAwakeMinutes
+            }
+          : null,
+        days: slice
       });
     }
   };

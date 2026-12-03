@@ -28,9 +28,46 @@ export const previousRow = (cache) => {
  * 睡眠取「昨夜」：今天通常还没有睡眠记录，优先今天，否则回退最近一条有效记录（限 2 天内）。
  * 返回 { minutes, date, isLastNight }
  */
+const EMPTY_SLEEP = {
+  minutes: null,
+  date: '',
+  isLastNight: false,
+  start: '',
+  end: '',
+  deep: null,
+  light: null,
+  rem: null,
+  awake: null
+};
+
 export const sleepSnapshot = (cache) => {
-  if (!cache || !Array.isArray(cache.days) || !cache.days.length) {
-    return { minutes: null, date: '', isLastNight: false };
+  if (!cache) return { ...EMPTY_SLEEP };
+
+  // 原生宽表直接给出「最近一次完整睡眠」，优先使用（能拿到分期）
+  const last = cache.lastSleep;
+  if (last && typeof last.totalMinutes === 'number' && last.totalMinutes > 0) {
+    const end = last.end ? new Date(last.end) : null;
+    const ageDays = end && !Number.isNaN(end.getTime())
+      ? (Date.now() - end.getTime()) / 86400000
+      : 99;
+
+    if (ageDays <= 2) {
+      return {
+        minutes: last.totalMinutes,
+        date: end && !Number.isNaN(end.getTime()) ? keyOf(end) : '',
+        isLastNight: ageDays <= 1,
+        start: last.start || '',
+        end: last.end || '',
+        deep: typeof last.deepMinutes === 'number' ? last.deepMinutes : null,
+        light: typeof last.lightMinutes === 'number' ? last.lightMinutes : null,
+        rem: typeof last.remMinutes === 'number' ? last.remMinutes : null,
+        awake: typeof last.awakeMinutes === 'number' ? last.awakeMinutes : null
+      };
+    }
+  }
+
+  if (!Array.isArray(cache.days) || !cache.days.length) {
+    return { ...EMPTY_SLEEP };
   }
 
   const rows = cache.days.slice();
@@ -38,7 +75,15 @@ export const sleepSnapshot = (cache) => {
   const todayRow = rows.find((row) => row && row.date === today);
 
   if (todayRow && typeof todayRow.sleepMinutes === 'number' && todayRow.sleepMinutes > 0) {
-    return { minutes: todayRow.sleepMinutes, date: today, isLastNight: true };
+    return {
+      ...EMPTY_SLEEP,
+      minutes: todayRow.sleepMinutes,
+      date: today,
+      isLastNight: true,
+      start: todayRow.sleepStart || '',
+      end: todayRow.sleepEnd || '',
+      deep: typeof todayRow.sleepDeepMinutes === 'number' ? todayRow.sleepDeepMinutes : null
+    };
   }
 
   for (let index = rows.length - 1; index >= 0; index -= 1) {
@@ -50,14 +95,25 @@ export const sleepSnapshot = (cache) => {
 
     const ageDays = Math.floor((Date.now() - value.getTime()) / 86400000);
     if (ageDays <= 2) {
-      return { minutes: row.sleepMinutes, date: row.date, isLastNight: ageDays <= 1 };
+      return {
+        ...EMPTY_SLEEP,
+        minutes: row.sleepMinutes,
+        date: row.date,
+        isLastNight: ageDays <= 1,
+        start: row.sleepStart || '',
+        end: row.sleepEnd || '',
+        deep: typeof row.sleepDeepMinutes === 'number' ? row.sleepDeepMinutes : null
+      };
     }
 
     break;
   }
 
-  return { minutes: null, date: '', isLastNight: false };
+  return { ...EMPTY_SLEEP };
 };
+
+const keyOf = (date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 const parseKey = (key) => {
   const parts = String(key || '').split('-').map(Number);

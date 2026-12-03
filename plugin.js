@@ -438,6 +438,16 @@ ${R} .rh-hero-foot span { color: var(--rh-sub); }
 
 ${R} .rh-metric-ico { color: var(--rh-sub); display: inline-flex; }
 
+${R} .rh-metric-extra {
+  margin-top: 6px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--rh-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 ${R} .rh-updated {
   display: inline-flex;
   align-items: center;
@@ -781,6 +791,7 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
         sdkStatus: result && result.sdkStatus || "unavailable",
         granted: Array.isArray(result && result.granted) ? result.granted : [],
         allGranted: !!(result && result.allGranted),
+        total: result && typeof result.total === "number" ? result.total : 0,
         error: result && result.error
       };
     } catch (error) {
@@ -1087,6 +1098,29 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
     const readable = Math.abs(diff) >= 100 ? Math.round(Math.abs(diff)).toLocaleString("zh-CN") : Math.abs(diff).toFixed(1).replace(/\.0$/, "");
     return { text: `${arrow}${readable}${unit}`, dir: diff > 0 ? "up" : "down" };
   };
+  var fmtDistance = (meters) => {
+    if (!isNum(meters) || meters <= 0) return "";
+    if (meters >= 1e3) return `${(meters / 1e3).toFixed(1)} km`;
+    return `${Math.round(meters)} m`;
+  };
+  var fmtCalories = (kcal) => {
+    if (!isNum(kcal) || kcal <= 0) return "";
+    return `${Math.round(kcal)} kcal`;
+  };
+  var fmtClock = (iso) => {
+    if (!iso) return "";
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return "";
+    return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  };
+  var fmtDurationShort = (minutes) => {
+    if (!isNum(minutes) || minutes <= 0) return "";
+    const total = Math.round(minutes);
+    const hours = Math.floor(total / 60);
+    const rest = total % 60;
+    if (hours <= 0) return `${rest}m`;
+    return rest > 0 ? `${hours}h${rest}m` : `${hours}h`;
+  };
   var fmtTime = (timestamp) => {
     if (!timestamp) return "尚未读取";
     const date = new Date(timestamp);
@@ -1114,15 +1148,53 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
     if (index < 0) return cache.days[cache.days.length - 2] || null;
     return null;
   };
+  var EMPTY_SLEEP = {
+    minutes: null,
+    date: "",
+    isLastNight: false,
+    start: "",
+    end: "",
+    deep: null,
+    light: null,
+    rem: null,
+    awake: null
+  };
   var sleepSnapshot = (cache) => {
-    if (!cache || !Array.isArray(cache.days) || !cache.days.length) {
-      return { minutes: null, date: "", isLastNight: false };
+    if (!cache) return { ...EMPTY_SLEEP };
+    const last = cache.lastSleep;
+    if (last && typeof last.totalMinutes === "number" && last.totalMinutes > 0) {
+      const end = last.end ? new Date(last.end) : null;
+      const ageDays = end && !Number.isNaN(end.getTime()) ? (Date.now() - end.getTime()) / 864e5 : 99;
+      if (ageDays <= 2) {
+        return {
+          minutes: last.totalMinutes,
+          date: end && !Number.isNaN(end.getTime()) ? keyOf(end) : "",
+          isLastNight: ageDays <= 1,
+          start: last.start || "",
+          end: last.end || "",
+          deep: typeof last.deepMinutes === "number" ? last.deepMinutes : null,
+          light: typeof last.lightMinutes === "number" ? last.lightMinutes : null,
+          rem: typeof last.remMinutes === "number" ? last.remMinutes : null,
+          awake: typeof last.awakeMinutes === "number" ? last.awakeMinutes : null
+        };
+      }
+    }
+    if (!Array.isArray(cache.days) || !cache.days.length) {
+      return { ...EMPTY_SLEEP };
     }
     const rows = cache.days.slice();
     const today = todayKey();
     const todayRow2 = rows.find((row2) => row2 && row2.date === today);
     if (todayRow2 && typeof todayRow2.sleepMinutes === "number" && todayRow2.sleepMinutes > 0) {
-      return { minutes: todayRow2.sleepMinutes, date: today, isLastNight: true };
+      return {
+        ...EMPTY_SLEEP,
+        minutes: todayRow2.sleepMinutes,
+        date: today,
+        isLastNight: true,
+        start: todayRow2.sleepStart || "",
+        end: todayRow2.sleepEnd || "",
+        deep: typeof todayRow2.sleepDeepMinutes === "number" ? todayRow2.sleepDeepMinutes : null
+      };
     }
     for (let index = rows.length - 1; index >= 0; index -= 1) {
       const row2 = rows[index];
@@ -1131,12 +1203,21 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
       if (!value) continue;
       const ageDays = Math.floor((Date.now() - value.getTime()) / 864e5);
       if (ageDays <= 2) {
-        return { minutes: row2.sleepMinutes, date: row2.date, isLastNight: ageDays <= 1 };
+        return {
+          ...EMPTY_SLEEP,
+          minutes: row2.sleepMinutes,
+          date: row2.date,
+          isLastNight: ageDays <= 1,
+          start: row2.sleepStart || "",
+          end: row2.sleepEnd || "",
+          deep: typeof row2.sleepDeepMinutes === "number" ? row2.sleepDeepMinutes : null
+        };
       }
       break;
     }
-    return { minutes: null, date: "", isLastNight: false };
+    return { ...EMPTY_SLEEP };
   };
+  var keyOf = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   var parseKey = (key) => {
     const parts = String(key || "").split("-").map(Number);
     if (parts.length !== 3 || !parts[0]) return null;
@@ -1260,6 +1341,19 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
     const sleepGoal = 480;
     const pill = status && status.available ? `<button class="rh-chip is-on" data-act="go-settings"><i></i>Health Connect</button>` : `<button class="rh-chip is-off" data-act="go-settings"><i></i>未连接</button>`;
     const updated = cache && cache.fetchedAt ? fmtTime(cache.fetchedAt) : "尚未读取";
+    const stepsExtra = [
+      fmtDistance(today && today.distanceMeters),
+      fmtCalories(today && today.calories)
+    ].filter(Boolean).join(" · ");
+    const sleepExtra = (() => {
+      const parts = [];
+      const start = fmtClock(sleep.start);
+      const end = fmtClock(sleep.end);
+      if (start && end) parts.push(`${start}–${end}`);
+      const deep = fmtDurationShort(sleep.deep);
+      if (deep) parts.push(`深睡 ${deep}`);
+      return parts.join(" · ");
+    })();
     return `
     <div class="rh-view rh-overview">
       <div class="rh-top">
@@ -1296,6 +1390,7 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
             <span class="rh-metric-ico">${icon("steps", { size: 16 })}</span>
           </div>
           <div class="rh-metric-value">${fmtSteps(steps)}<span>步</span></div>
+          ${stepsExtra ? `<div class="rh-metric-extra">${stepsExtra}</div>` : ""}
           <div class="rh-metric-foot">${trendHtml(steps, previous && previous.steps, "")}<span>较昨日</span></div>
           ${bar(progress(steps, stepsGoal))}
         </div>
@@ -1306,6 +1401,7 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
             <span class="rh-metric-ico">${icon("sleep", { size: 16 })}</span>
           </div>
           <div class="rh-metric-value">${fmtSleep(sleepMinutes)}</div>
+          ${sleepExtra ? `<div class="rh-metric-extra">${sleepExtra}</div>` : ""}
           <div class="rh-metric-foot">${trendHtml(sleepMinutes, previous && previous.sleepMinutes, "分")}<span>较前夜</span></div>
           ${bar(progress(sleepMinutes, sleepGoal))}
         </div>
@@ -1549,6 +1645,15 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
     }
     const record = findRow(cache, selected) || {};
     const missing = (key) => typeof record[key] !== "number";
+    const sleepDesc = (() => {
+      const parts = [];
+      const start = fmtClock(record.sleepStart);
+      const end = fmtClock(record.sleepEnd);
+      if (start && end) parts.push(`${start}–${end}`);
+      const deep = fmtDurationShort(record.sleepDeepMinutes);
+      if (deep) parts.push(`深睡 ${deep}`);
+      return parts.length ? parts.join(" · ") : "目标 8 小时";
+    })();
     return `
     <div class="rh-view">
       <div class="rh-top">
@@ -1566,7 +1671,7 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
         ${row({
       ico: "sleep",
       title: "睡眠",
-      desc: "目标 8 小时",
+      desc: sleepDesc,
       value: fmtSleep(record.sleepMinutes),
       unit: "",
       muted: missing("sleepMinutes")
@@ -1640,6 +1745,8 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
     const injectMetrics = Array.isArray(injectConfig.metrics) && injectConfig.metrics.length ? injectConfig.metrics : INJECT_METRICS.slice();
     const injectTemplate = injectConfig.template || DEFAULT_TEMPLATE;
     const dayCount = cache && Array.isArray(cache.days) ? cache.days.length : 0;
+    const grantedCount = status && Array.isArray(status.granted) ? status.granted.length : 0;
+    const totalCount = status && typeof status.total === "number" && status.total > 0 ? status.total : 6;
     return `
     <div class="rh-view">
       <div class="rh-top">
@@ -1668,9 +1775,10 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
               <div class="rh-row-desc">${statusText(status)}</div>
             </div>
           </div>
-          <div class="rh-row-value" style="font-size:12px">${status && status.granted ? status.granted.length : 0}/6</div>
+          <div class="rh-row-value" style="font-size:12px">${grantedCount}/${totalCount}</div>
         </div>
         <div class="rh-perms">${permissionList(status && status.granted)}</div>
+        <div class="rh-note">上面只列出常用 6 项；实际一次申请 ${totalCount} 项，含距离、卡路里、爬楼、HRV、体脂、血压、血糖、营养、饮水等，方便以后直接加卡片。</div>
         <div class="rh-actions">
           <button class="rh-btn rh-btn-primary" data-act="grant">请求授权</button>
           <button class="rh-btn" data-act="open-hc">打开 Health Connect</button>
@@ -1705,6 +1813,7 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
       return `<button class="rh-perm rh-perm-toggle${on ? " is-on" : ""}" data-act="inject-metric" data-value="${key}">${METRIC_LABEL[key]}</button>`;
     }).join("")}
           </div>
+          <div class="rh-note">未勾选的指标不会进入上下文，即使模板里写了对应占位符。</div>
         </div>
 
         <div class="rh-sub">
@@ -1982,29 +2091,9 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
     const fresh = cache && cache.fetchedAt && Date.now() - cache.fetchedAt <= FRESH_WINDOW_MS;
     if (!fresh && !live) return null;
     const values = buildValues(cache, inject, ble);
+    const metricKeys = Object.keys(values).filter((key) => key !== "date" && key !== "source");
+    if (!metricKeys.length) return null;
     return renderTemplate(inject.template, values);
-  };
-  var buildSnapshot = ({ cache, ble }) => {
-    const row2 = cache ? todayRow(cache) : null;
-    const live = isLiveHeart(ble);
-    if (!row2 && !live) return { available: false };
-    return {
-      available: true,
-      date: row2 ? row2.date : todayKey(),
-      steps: row2 && typeof row2.steps === "number" ? row2.steps : null,
-      sleepMinutes: (() => {
-        const sleep = sleepSnapshot(cache);
-        return typeof sleep.minutes === "number" ? sleep.minutes : null;
-      })(),
-      liveHeartRate: live ? ble.bpm : null,
-      heartAvg: row2 && typeof row2.heartAvg === "number" ? row2.heartAvg : null,
-      heartMin: row2 && typeof row2.heartMin === "number" ? row2.heartMin : null,
-      heartMax: row2 && typeof row2.heartMax === "number" ? row2.heartMax : null,
-      restingHeartRate: cache && cache.restingHeartRate > 0 ? cache.restingHeartRate : null,
-      spo2: row2 && typeof row2.spo2 === "number" ? row2.spo2 : null,
-      weightKg: row2 && typeof row2.weightKg === "number" ? row2.weightKg : null,
-      fetchedAt: cache ? cache.fetchedAt || null : null
-    };
   };
 
   // src/exporter.js
@@ -2138,7 +2227,7 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
 
   // src/main.js
   var ROOT = "roche-plugin-roche-health";
-  var VERSION = true ? "0.3.0" : "0.0.0";
+  var VERSION = true ? "0.4.0" : "0.0.0";
   var TICK_INTERVAL = 60 * 1e3;
   var STALE_AFTER = 5 * 60 * 1e3;
   var DOCK = [
@@ -2680,21 +2769,7 @@ ${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
           } catch (error) {
             return null;
           }
-        },
-        tools: [
-          {
-            id: "health_today",
-            description: "查询用户今天的健康数据（步数、睡眠、心率、血氧、体重）。仅在对话确实需要身体状态时调用。",
-            parameters: { type: "object", properties: {} },
-            execute: () => {
-              try {
-                return buildSnapshot({ cache: state.cache, ble: state.ble });
-              } catch (error) {
-                return { available: false };
-              }
-            }
-          }
-        ]
+        }
       }
     });
   };

@@ -141,6 +141,12 @@ const hitExpr = (selector, x, y) =>
   'return t===el||t.contains(el);})()';
 
 async function tap(client, selector) {
+  // 目标可能在滚动容器外，先把元素滚到视口中间
+  await client.evaluate(
+    `(function(){var el=document.querySelector(${JSON.stringify(selector)});if(el&&el.scrollIntoView)el.scrollIntoView({block:'center'});return true})()`
+  );
+  await sleep(120);
+
   const box = await client.evaluate(centerExpr(selector));
   if (!box) return false;
 
@@ -230,6 +236,11 @@ try {
   const toggleCount = await client.evaluate("document.querySelectorAll('.rh-perm-toggle').length");
   check('注入指标可多选', toggleCount === 6, `${toggleCount} 项`);
 
+  const permRatio = await client.evaluate(
+    "(function(){var list=document.querySelectorAll('.rh-row-value');for(var i=0;i<list.length;i++){var t=(list[i].textContent||'').trim();if(/^\\d+\\/\\d+$/.test(t))return t}return ''})()"
+  );
+  check('权限计数分母用 total', permRatio === '6/30', permRatio);
+
   check('点击「浅色」', await tap(client, '[data-act="theme"][data-value="light"]'));
   const theme = await client.evaluate("document.querySelector('.roche-plugin-roche-health').dataset.theme");
   check('浅色主题生效', theme === 'light', theme);
@@ -268,9 +279,10 @@ try {
   const context = await client.evaluate('(window.__plugin.chat.contextProvider({})||"")');
   check('contextProvider 输出健康上下文', typeof context === 'string' && context.includes('步数'), context.split('\n')[0] || '(空)');
 
-  const snapshot = await client.evaluate('JSON.stringify(window.__plugin.chat.tools[0].execute({},{}))');
-  const snapshotObj = JSON.parse(snapshot || '{}');
-  check('health_today 工具返回可用数据', snapshotObj.available === true && typeof snapshotObj.steps === 'number', `steps=${snapshotObj.steps}`);
+  const tools = await client.evaluate('JSON.stringify((window.__plugin.chat||{}).tools||[])');
+  check('不再注册 chat.tools', tools === '[]', tools);
+
+  // 全部取消勾选的用例放在 e2e 末尾单独验证
 
   // 图标不再是彩色 emoji
   const emojiCount = await client.evaluate(
@@ -280,6 +292,17 @@ try {
 
   // 回到概览再点心率卡
   check('回到概览页', await tap(client, '[data-act="nav"][data-value="overview"]'));
+
+  const stepsExtra = await client.evaluate(
+    "(function(){var list=document.querySelectorAll('.rh-metric-extra');for(var i=0;i<list.length;i++){var t=list[i].textContent||'';if(t.indexOf('km')>=0||t.indexOf('kcal')>=0)return t}return ''})()"
+  );
+  check('步数卡显示距离与卡路里', /km|kcal/.test(stepsExtra), stepsExtra);
+
+  const sleepExtra = await client.evaluate(
+    "(function(){var list=document.querySelectorAll('.rh-metric-extra');for(var i=0;i<list.length;i++){var t=list[i].textContent||'';if(t.indexOf('深睡')>=0)return t}return ''})()"
+  );
+  check('睡眠卡显示起止与深睡', /\d{1,2}:\d{2}/.test(sleepExtra) && sleepExtra.indexOf('深睡') >= 0, sleepExtra);
+
   check('点击心率卡进入实时页', await tap(client, '[data-act="open-live"]'));
   const liveRendered = await waitFor(client, "!!document.querySelector('.rh-live')", 6000);
   check('实时心率页渲染', !!liveRendered);
@@ -326,8 +349,18 @@ try {
   );
   check('页内重渲染不重播入场动画', animating === 0, animating);
 
+  // 全部取消勾选后不应再注入空壳（此时体重已取消，只需再关掉其余 5 项）
+  check('进入设置页', await tap(client, '[data-act="nav"][data-value="settings"]'));
+  for (const key of ['steps', 'sleep', 'heart', 'resting', 'spo2']) {
+    await tap(client, `[data-act="inject-metric"][data-value="${key}"]`);
+  }
+  const emptyContext = await client.evaluate('window.__plugin.chat.contextProvider({})');
+  check('指标全取消时不注入', emptyContext === null || emptyContext === undefined, String(emptyContext));
+
+  check('回到概览页', await tap(client, '[data-act="nav"][data-value="overview"]'));
+
   // 左上角退出
-  check('点击左上角问候语', await tap(client, '[data-act="nav"][data-value="overview"]') && await tap(client, '.rh-greet'));
+  check('点击左上角问候语', await tap(client, '.rh-greet'));
   const closed = await client.evaluate('window.__previewState.closed === true');
   check('点击问候语调用 closeApp', closed === true);
 
