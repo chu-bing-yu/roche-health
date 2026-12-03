@@ -6,29 +6,10 @@ import {
   fmtSpo2,
   fmtWeight,
   monthDay,
-  weekday,
-  parseDateKey
+  weekday
 } from '../format.js';
 import { findRow } from '../derive.js';
-
-const dateStrip = (cache, selected) => {
-  const days = cache && Array.isArray(cache.days) ? cache.days.slice(-30) : [];
-  if (!days.length) return '';
-
-  return days
-    .map((row) => {
-      const date = parseDateKey(row.date);
-      const hasData = ['steps', 'sleepMinutes', 'heartAvg', 'spo2', 'weightKg'].some(
-        (key) => typeof row[key] === 'number'
-      );
-      return `<button class="rh-date-item${row.date === selected ? ' is-active' : ''}" data-act="date" data-value="${row.date}">
-        <span>${date ? `${date.getMonth() + 1}/${date.getDate()}` : '—'}</span>
-        <b>${weekday(row.date).replace('周', '')}</b>
-        <i class="rh-date-dot" style="opacity:${hasData ? 1 : 0}"></i>
-      </button>`;
-    })
-    .join('');
-};
+import { renderCalendar } from './calendar.js';
 
 const row = ({ ico, title, desc, value, unit, muted }) => `
   <div class="rh-row${muted ? ' rh-row-muted' : ''}">
@@ -46,12 +27,16 @@ const row = ({ ico, title, desc, value, unit, muted }) => `
 export const renderRecords = ({ cache, view }) => {
   const days = cache && Array.isArray(cache.days) ? cache.days.slice(-30) : [];
   const selected = view.date || (days.length ? days[days.length - 1].date : '');
+  const month = view.calendarMonth;
+
+  const calendar = renderCalendar({ cache, selected, month });
 
   if (!days.length) {
     return `
       <div class="rh-view">
         <div class="rh-top"><div><div class="rh-hello">记录</div><div class="rh-date">按日查看</div></div></div>
-        <div class="rh-card"><div class="rh-empty">还没有读到数据<br />点击右下角刷新，或先在设置里完成授权</div></div>
+        <div class="rh-card">${calendar}</div>
+        <div class="rh-card"><div class="rh-empty">还没有读到数据<br />先在设置里完成授权，或点上方的刷新</div></div>
       </div>
     `;
   }
@@ -64,16 +49,23 @@ export const renderRecords = ({ cache, view }) => {
       <div class="rh-top">
         <div>
           <div class="rh-hello">记录</div>
-          <div class="rh-date">${monthDay(selected)} ${weekday(selected)}</div>
+          <div class="rh-date">${selected ? `${monthDay(selected)} ${weekday(selected)}` : '按日查看'}</div>
         </div>
         <button class="rh-chip" data-act="refresh"><i></i>刷新</button>
       </div>
 
-      <div class="rh-dates">${dateStrip(cache, selected)}</div>
+      <div class="rh-card">${calendar}</div>
 
       <div class="rh-card">
         ${row({ ico: 'steps', title: '步数', desc: '目标 8000 步', value: fmtSteps(record.steps), unit: '步', muted: missing('steps') })}
-        ${row({ ico: 'sleep', title: '睡眠', desc: '目标 8 小时', value: fmtSleep(record.sleepMinutes), unit: '', muted: missing('sleepMinutes') })}
+        ${row({
+          ico: 'sleep',
+          title: '睡眠',
+          desc: '目标 8 小时',
+          value: fmtSleep(record.sleepMinutes),
+          unit: '',
+          muted: missing('sleepMinutes')
+        })}
         ${row({
           ico: 'heart',
           title: '心率',

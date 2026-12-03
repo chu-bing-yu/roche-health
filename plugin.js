@@ -556,6 +556,150 @@ ${R} .rh-guide-step i {
 ${R} .rh-history { margin-top: 12px; font-size: 12px; color: var(--rh-sub); }
 ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
 
+/* ---------- 注入配置 ---------- */
+${R} .rh-perm {
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+${R} .rh-perm:active { opacity: 0.7; }
+
+${R} .rh-sub {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rh-border);
+}
+${R} .rh-sub-label {
+  font-size: 12px;
+  color: var(--rh-sub);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+${R} .rh-sub-label b {
+  color: var(--rh-accent);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+${R} .rh-range {
+  width: 100%;
+  height: 4px;
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: 999px;
+  background: var(--rh-track);
+  outline: none;
+}
+${R} .rh-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--rh-accent);
+  border: 2px solid var(--rh-bg-b);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+${R} .rh-template {
+  width: 100%;
+  min-height: 140px;
+  resize: vertical;
+  border-radius: 14px;
+  border: 1px solid var(--rh-border);
+  background: var(--rh-card-strong);
+  color: var(--rh-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  padding: 12px;
+  outline: none;
+}
+${R} .rh-template:focus { border-color: var(--rh-accent); }
+
+/* ---------- 月历 ---------- */
+${R} .rh-calendar { width: 100%; }
+${R} .rh-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+${R} .rh-cal-title { font-size: 14px; font-weight: 600; }
+${R} .rh-cal-nav {
+  border: 0;
+  background: transparent;
+  color: var(--rh-sub);
+  padding: 6px;
+  border-radius: 10px;
+  display: inline-flex;
+  transition: background 0.12s ease;
+}
+${R} .rh-cal-nav:active { background: var(--rh-track); }
+
+${R} .rh-cal-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  margin-bottom: 4px;
+}
+${R} .rh-cal-week span {
+  text-align: center;
+  font-size: 10px;
+  color: var(--rh-sub);
+  padding: 4px 0;
+}
+
+${R} .rh-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+${R} .rh-cal-cell {
+  position: relative;
+  height: 38px;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 12px;
+  color: var(--rh-text);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background 0.12s ease;
+}
+${R} .rh-cal-cell.is-empty { visibility: hidden; }
+${R} .rh-cal-cell:active { background: var(--rh-track); }
+${R} .rh-cal-cell.is-selected {
+  border-color: var(--rh-accent);
+  color: var(--rh-accent);
+  font-weight: 600;
+}
+${R} .rh-cal-dot {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--rh-accent);
+  opacity: 0.7;
+}
+${R} .rh-cal-cell.is-selected .rh-cal-dot { opacity: 1; }
+${R} .rh-cal-hint {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--rh-sub);
+  text-align: center;
+}
+
+${R} .rh-hero-btn.is-live { border-color: rgba(255, 77, 109, 0.3); }
+
 @media (prefers-reduced-motion: reduce) {
   ${R} .rh-view, ${R} .rh-ring-arc, ${R} .rh-toast { animation: none; }
 }
@@ -657,9 +801,43 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
   // src/store.js
   var SETTINGS_KEY = "rh:settings";
   var CACHE_KEY = "rh:cache";
+  var INJECT_METRICS = ["steps", "sleep", "heart", "resting", "spo2", "weight"];
+  var DEFAULT_TEMPLATE = [
+    "【用户今日健康概况 · 来自{source}】",
+    "日期：{date}",
+    "步数：{steps}",
+    "睡眠：{sleep}",
+    "心率：{heart}",
+    "静息心率：{resting}",
+    "血氧：{spo2}",
+    "体重：{weight}",
+    "这些是设备同步来的客观数据。请在对话里自然地体现你注意到了对方今天的身体状态，不要逐条复述数字，不要编造这里没有给出的指标，也不要把它当成医疗诊断。"
+  ].join("\n");
+  var DEFAULT_INJECT = {
+    enabled: false,
+    probability: 1,
+    metrics: INJECT_METRICS.slice(),
+    template: DEFAULT_TEMPLATE
+  };
   var DEFAULT_SETTINGS = {
     theme: "dark",
-    inject: false
+    inject: { ...DEFAULT_INJECT }
+  };
+  var clamp01 = (value) => Math.min(1, Math.max(0, value));
+  var normalizeInject = (raw) => {
+    if (typeof raw === "boolean") {
+      return { ...DEFAULT_INJECT, enabled: raw };
+    }
+    if (!raw || typeof raw !== "object") {
+      return { ...DEFAULT_INJECT };
+    }
+    const metrics = Array.isArray(raw.metrics) ? raw.metrics.filter((item) => INJECT_METRICS.includes(item)) : INJECT_METRICS.slice();
+    return {
+      enabled: !!raw.enabled,
+      probability: typeof raw.probability === "number" ? clamp01(raw.probability) : DEFAULT_INJECT.probability,
+      metrics,
+      template: typeof raw.template === "string" && raw.template.trim() ? raw.template : DEFAULT_TEMPLATE
+    };
   };
   var safeGet = async (roche, key, fallback) => {
     try {
@@ -680,15 +858,17 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
   };
   var loadSettings = async (roche) => {
     const saved = await safeGet(roche, SETTINGS_KEY, null);
-    if (!saved || typeof saved !== "object") return { ...DEFAULT_SETTINGS };
+    if (!saved || typeof saved !== "object") {
+      return { theme: DEFAULT_SETTINGS.theme, inject: { ...DEFAULT_INJECT } };
+    }
     return {
       theme: ["dark", "light", "system"].includes(saved.theme) ? saved.theme : DEFAULT_SETTINGS.theme,
-      inject: !!saved.inject
+      inject: normalizeInject(saved.inject)
     };
   };
   var saveSettings = (roche, settings) => safeSet(roche, SETTINGS_KEY, {
     theme: settings.theme,
-    inject: !!settings.inject
+    inject: normalizeInject(settings.inject)
   });
   var loadCache = async (roche) => {
     const saved = await safeGet(roche, CACHE_KEY, null);
@@ -1028,6 +1208,12 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
       delta: current !== null && previous !== null && previous !== 0 ? (current - previous) / previous * 100 : null
     };
   };
+  var heartZone = (bpm) => {
+    if (typeof bpm !== "number" || bpm <= 0) return "";
+    if (bpm < 90) return "静息区间";
+    if (bpm < 130) return "燃脂区间";
+    return "有氧区间";
+  };
   var progress = (value, goal) => {
     if (typeof value !== "number" || !goal) return 0;
     return Math.max(0, Math.min(1, value / goal));
@@ -1059,12 +1245,13 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
     if (!result.text) return '<span class="rh-trend flat">—</span>';
     return `<span class="rh-trend ${result.dir}">${result.text}</span>`;
   };
-  var renderOverview = ({ cache, status }) => {
+  var renderOverview = ({ cache, status, ble }) => {
     const today = todayRow(cache);
     const previous = previousRow(cache);
     const sleep = sleepSnapshot(cache);
     const resting = cache && typeof cache.restingHeartRate === "number" ? cache.restingHeartRate : null;
-    const heartValue = today && typeof today.heartAvg === "number" ? today.heartAvg : resting;
+    const live = !!ble && ble.connected === true && typeof ble.bpm === "number" && ble.bpm > 0;
+    const heartValue = live ? ble.bpm : today && typeof today.heartAvg === "number" ? today.heartAvg : resting;
     const steps = today ? today.steps : null;
     const sleepMinutes = sleep.minutes;
     const spo2 = today ? today.spo2 : null;
@@ -1083,12 +1270,12 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
         ${pill}
       </div>
 
-      <button class="rh-card rh-hero rh-hero-btn" data-act="open-live">
+      <button class="rh-card rh-hero rh-hero-btn${live ? " is-live" : ""}" data-act="open-live">
         <div class="rh-hero-info">
-          <div class="rh-hero-label">今日心率</div>
+          <div class="rh-hero-label">${live ? "实时心率" : "今日心率"}</div>
           <div class="rh-hero-main">${fmtBpm(heartValue)}<small>bpm</small></div>
-          <div class="rh-hero-sub">静息 <b>${fmtBpm(resting)}</b> bpm · 昨夜睡眠 <b>${fmtSleep(sleepMinutes)}</b></div>
-          <div class="rh-hero-foot">实时心率 <span>连接手环</span> ${icon("chevronRight", { size: 14 })}</div>
+          <div class="rh-hero-sub">${live ? `<b>${ble.deviceName || "手环"}</b> · ${heartZone(ble.bpm)}` : `静息 <b>${fmtBpm(resting)}</b> bpm · 昨夜睡眠 <b>${fmtSleep(sleepMinutes)}</b>`}</div>
+          <div class="rh-hero-foot">${live ? `实时更新 ${fmtTime(ble.lastTs)} ${icon("chevronRight", { size: 14 })}` : `实时心率 <span>连接手环</span> ${icon("chevronRight", { size: 14 })}`}</div>
         </div>
         ${ring({
       value: heartValue,
@@ -1096,7 +1283,7 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
       max: 150,
       size: 132,
       stroke: 10,
-      caption: sleep.minutes === null ? "等待数据" : "昨夜睡眠",
+      caption: live ? heartZone(ble.bpm) : sleep.minutes === null ? "等待数据" : "昨夜睡眠",
       unit: "bpm",
       tone: "heart"
     })}
@@ -1167,12 +1354,99 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
     </div>
   `;
   };
+  var applyOverviewBpm = (root, ble) => {
+    if (!root || !ble || !ble.connected || !(ble.bpm > 0)) return;
+    const valueEl = root.querySelector(".rh-hero-main");
+    if (valueEl) valueEl.innerHTML = `${ble.bpm}<small>bpm</small>`;
+    const labelEl = root.querySelector(".rh-hero-label");
+    if (labelEl) labelEl.textContent = "实时心率";
+    const subEl = root.querySelector(".rh-hero-sub");
+    if (subEl) subEl.innerHTML = `<b>${ble.deviceName || "手环"}</b> · ${heartZone(ble.bpm)}`;
+    const footEl = root.querySelector(".rh-hero-foot");
+    if (footEl) footEl.textContent = `实时更新 ${fmtTime(ble.lastTs)}`;
+    const ringValue = root.querySelector(".rh-ring-value");
+    if (ringValue) ringValue.innerHTML = `${ble.bpm}<span>bpm</span>`;
+    const caption = root.querySelector(".rh-ring-caption");
+    if (caption) caption.textContent = heartZone(ble.bpm);
+    const arc = root.querySelector(".rh-ring-arc");
+    if (arc) {
+      const size = 132;
+      const stroke = 10;
+      const radius = (size - stroke) / 2;
+      const circumference = 2 * Math.PI * radius;
+      const ratio = Math.max(0.02, Math.min(1, (ble.bpm - 45) / (150 - 45)));
+      arc.setAttribute(
+        "stroke-dasharray",
+        `${(circumference * ratio).toFixed(2)} ${(circumference - circumference * ratio).toFixed(2)}`
+      );
+    }
+  };
   var todayKeySafe = (cache) => {
     if (cache && Array.isArray(cache.days) && cache.days.length) {
       return cache.days[cache.days.length - 1].date;
     }
     const now = /* @__PURE__ */ new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  };
+
+  // src/views/calendar.js
+  var WEEK_LABELS = ["一", "二", "三", "四", "五", "六", "日"];
+  var pad22 = (value) => String(value).padStart(2, "0");
+  var currentMonth = () => {
+    const now = /* @__PURE__ */ new Date();
+    return { year: now.getFullYear(), month: now.getMonth() + 1 };
+  };
+  var shiftMonth = (month, delta) => {
+    const year = month && month.year ? month.year : (/* @__PURE__ */ new Date()).getFullYear();
+    const index = month && month.month ? month.month : (/* @__PURE__ */ new Date()).getMonth() + 1;
+    const base = new Date(year, index - 1 + delta, 1);
+    return { year: base.getFullYear(), month: base.getMonth() + 1 };
+  };
+  var rangeOf = (cache) => {
+    if (!cache || !Array.isArray(cache.days) || !cache.days.length) return null;
+    const dates = cache.days.map((row2) => row2.date).filter(Boolean).sort();
+    return { first: dates[0], last: dates[dates.length - 1] };
+  };
+  var renderCalendar = ({ cache, selected, month }) => {
+    const year = month && month.year ? month.year : (/* @__PURE__ */ new Date()).getFullYear();
+    const monthIndex = month && month.month ? month.month : (/* @__PURE__ */ new Date()).getMonth() + 1;
+    const first = new Date(year, monthIndex - 1, 1);
+    const startOffset = (first.getDay() + 6) % 7;
+    const daysInMonth = new Date(year, monthIndex, 0).getDate();
+    const dataDates = new Set(
+      (cache && Array.isArray(cache.days) ? cache.days : []).map((row2) => row2.date)
+    );
+    const cells = [];
+    for (let index = 0; index < startOffset; index += 1) {
+      cells.push('<span class="rh-cal-cell is-empty"></span>');
+    }
+    for (let day = 1; day <= daysInMonth; day += 1) {
+      const key = `${year}-${pad22(monthIndex)}-${pad22(day)}`;
+      const isSelected = key === selected;
+      const hasData = dataDates.has(key);
+      cells.push(
+        `<button class="rh-cal-cell${isSelected ? " is-selected" : ""}" data-act="pick-date" data-value="${key}"><span>${day}</span>` + (hasData ? '<i class="rh-cal-dot"></i>' : "") + "</button>"
+      );
+    }
+    while (cells.length % 7 !== 0 || cells.length < 35) {
+      cells.push('<span class="rh-cal-cell is-empty"></span>');
+    }
+    const range = rangeOf(cache);
+    const monthStart = `${year}-${pad22(monthIndex)}-01`;
+    const monthEnd = `${year}-${pad22(monthIndex)}-${pad22(daysInMonth)}`;
+    const outOfRange = range ? monthEnd < range.first || monthStart > range.last : true;
+    return `
+    <div class="rh-calendar">
+      <div class="rh-cal-head">
+        <button class="rh-cal-nav" data-act="cal-prev" aria-label="上个月">${icon("chevronLeft", { size: 18 })}</button>
+        <span class="rh-cal-title">${year} 年 ${monthIndex} 月</span>
+        <button class="rh-cal-nav" data-act="cal-next" aria-label="下个月">${icon("chevronRight", { size: 18 })}</button>
+      </div>
+      <div class="rh-cal-week">${WEEK_LABELS.map((label) => `<span>${label}</span>`).join("")}</div>
+      <div class="rh-cal-grid">${cells.join("")}</div>
+      ${outOfRange ? '<div class="rh-cal-hint">该月不在本地缓存范围内（只保留最近 30 天）</div>' : ""}
+    </div>
+  `;
   };
 
   // src/views/trends.js
@@ -1247,21 +1521,6 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
   };
 
   // src/views/records.js
-  var dateStrip = (cache, selected) => {
-    const days = cache && Array.isArray(cache.days) ? cache.days.slice(-30) : [];
-    if (!days.length) return "";
-    return days.map((row2) => {
-      const date = parseDateKey(row2.date);
-      const hasData = ["steps", "sleepMinutes", "heartAvg", "spo2", "weightKg"].some(
-        (key) => typeof row2[key] === "number"
-      );
-      return `<button class="rh-date-item${row2.date === selected ? " is-active" : ""}" data-act="date" data-value="${row2.date}">
-        <span>${date ? `${date.getMonth() + 1}/${date.getDate()}` : "—"}</span>
-        <b>${weekday(row2.date).replace("周", "")}</b>
-        <i class="rh-date-dot" style="opacity:${hasData ? 1 : 0}"></i>
-      </button>`;
-    }).join("");
-  };
   var row = ({ ico, title, desc, value, unit, muted }) => `
   <div class="rh-row${muted ? " rh-row-muted" : ""}">
     <div class="rh-row-left">
@@ -1277,11 +1536,14 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
   var renderRecords = ({ cache, view }) => {
     const days = cache && Array.isArray(cache.days) ? cache.days.slice(-30) : [];
     const selected = view.date || (days.length ? days[days.length - 1].date : "");
+    const month = view.calendarMonth;
+    const calendar = renderCalendar({ cache, selected, month });
     if (!days.length) {
       return `
       <div class="rh-view">
         <div class="rh-top"><div><div class="rh-hello">记录</div><div class="rh-date">按日查看</div></div></div>
-        <div class="rh-card"><div class="rh-empty">还没有读到数据<br />点击右下角刷新，或先在设置里完成授权</div></div>
+        <div class="rh-card">${calendar}</div>
+        <div class="rh-card"><div class="rh-empty">还没有读到数据<br />先在设置里完成授权，或点上方的刷新</div></div>
       </div>
     `;
     }
@@ -1292,16 +1554,23 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
       <div class="rh-top">
         <div>
           <div class="rh-hello">记录</div>
-          <div class="rh-date">${monthDay(selected)} ${weekday(selected)}</div>
+          <div class="rh-date">${selected ? `${monthDay(selected)} ${weekday(selected)}` : "按日查看"}</div>
         </div>
         <button class="rh-chip" data-act="refresh"><i></i>刷新</button>
       </div>
 
-      <div class="rh-dates">${dateStrip(cache, selected)}</div>
+      <div class="rh-card">${calendar}</div>
 
       <div class="rh-card">
         ${row({ ico: "steps", title: "步数", desc: "目标 8000 步", value: fmtSteps(record.steps), unit: "步", muted: missing("steps") })}
-        ${row({ ico: "sleep", title: "睡眠", desc: "目标 8 小时", value: fmtSleep(record.sleepMinutes), unit: "", muted: missing("sleepMinutes") })}
+        ${row({
+      ico: "sleep",
+      title: "睡眠",
+      desc: "目标 8 小时",
+      value: fmtSleep(record.sleepMinutes),
+      unit: "",
+      muted: missing("sleepMinutes")
+    })}
         ${row({
       ico: "heart",
       title: "心率",
@@ -1327,6 +1596,15 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
   };
 
   // src/views/settings.js
+  var METRIC_LABEL = {
+    steps: "步数",
+    sleep: "睡眠",
+    heart: "心率",
+    resting: "静息心率",
+    spo2: "血氧",
+    weight: "体重"
+  };
+  var escapeHtml = (value) => String(value || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   var PERMISSION_LABEL = {
     READ_STEPS: "步数",
     READ_SLEEP: "睡眠",
@@ -1354,7 +1632,13 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
   };
   var renderSettings = ({ status, settings, cache, appVersion }) => {
     const theme = settings.theme || "dark";
-    const inject = !!settings.inject;
+    const injectConfig = settings.inject || {};
+    const inject = !!injectConfig.enabled;
+    const probabilityPercent = Math.round(
+      (typeof injectConfig.probability === "number" ? injectConfig.probability : 1) * 100
+    );
+    const injectMetrics = Array.isArray(injectConfig.metrics) && injectConfig.metrics.length ? injectConfig.metrics : INJECT_METRICS.slice();
+    const injectTemplate = injectConfig.template || DEFAULT_TEMPLATE;
     const dayCount = cache && Array.isArray(cache.days) ? cache.days.length : 0;
     return `
     <div class="rh-view">
@@ -1405,6 +1689,38 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
           </div>
           <button class="rh-switch${inject ? " is-on" : ""}" data-act="toggle-inject"><i></i></button>
         </div>
+
+        <div class="rh-sub">
+          <div class="rh-sub-label">每轮命中概率 <b class="rh-prob-value">${probabilityPercent}%</b></div>
+          <input class="rh-range" type="range" min="0" max="100" step="5"
+            value="${probabilityPercent}" data-act="inject-probability" />
+          <div class="rh-note">每轮聊天按这个概率决定带不带健康上下文；0% 等于关闭。</div>
+        </div>
+
+        <div class="rh-sub">
+          <div class="rh-sub-label">注入哪些指标</div>
+          <div class="rh-perms">
+            ${INJECT_METRICS.map((key) => {
+      const on = injectMetrics.includes(key);
+      return `<button class="rh-perm rh-perm-toggle${on ? " is-on" : ""}" data-act="inject-metric" data-value="${key}">${METRIC_LABEL[key]}</button>`;
+    }).join("")}
+          </div>
+        </div>
+
+        <div class="rh-sub">
+          <div class="rh-sub-label">提示词模板</div>
+          <textarea class="rh-template" rows="8" spellcheck="false" data-act="inject-template">${escapeHtml(
+      injectTemplate
+    )}</textarea>
+          <div class="rh-note">
+            可用占位符：{date} {steps} {sleep} {heart} {resting} {spo2} {weight} {source}。
+            某项没有数据时，包含它的那一行会自动隐藏。
+          </div>
+          <div class="rh-actions">
+            <button class="rh-btn" data-act="inject-reset">恢复默认模板</button>
+          </div>
+        </div>
+
         <div class="rh-note">最后读取：${fmtTime(cache && cache.fetchedAt)}；数据超过 6 小时后不再注入，避免角色用到过时信息。</div>
       </div>
 
@@ -1471,12 +1787,7 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
         return ble.connected ? "已连接" : "未连接";
     }
   };
-  var zoneOf = (bpm) => {
-    if (!bpm || bpm <= 0) return "";
-    if (bpm < 90) return "静息区间";
-    if (bpm < 130) return "燃脂区间";
-    return "有氧区间";
-  };
+  var zoneOf = heartZone;
   var deviceList = (ble) => {
     if (!ble.devices.length) {
       return `<div class="rh-empty">${ble.phase === "scanning" ? "正在寻找心率广播设备…" : "还没有发现设备"}</div>`;
@@ -1602,63 +1913,97 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
 
   // src/chat.js
   var FRESH_WINDOW_MS = 6 * 60 * 60 * 1e3;
-  var buildContext = ({ cache, settings }) => {
-    if (!settings || !settings.inject) return null;
-    if (!cache || !cache.fetchedAt) return null;
-    if (Date.now() - cache.fetchedAt > FRESH_WINDOW_MS) return null;
-    const row2 = todayRow(cache);
-    if (!row2) return null;
-    const resting = typeof cache.restingHeartRate === "number" && cache.restingHeartRate > 0 ? cache.restingHeartRate : null;
-    const lines = [];
-    lines.push("【用户今日健康概况 · 来自手机 Health Connect】");
-    lines.push(`日期：${monthDay(row2.date)}`);
-    let hasData = false;
-    if (typeof row2.steps === "number") {
-      lines.push(`步数：${fmtSteps(row2.steps)} 步`);
-      hasData = true;
+  var isLiveHeart = (ble) => !!ble && ble.connected === true && typeof ble.bpm === "number" && ble.bpm > 0;
+  var renderTemplate = (template, values) => {
+    const lines = String(template || "").split("\n");
+    const kept = [];
+    for (const raw of lines) {
+      const line2 = raw.replace(/\s+$/, "");
+      const tokens = [...line2.matchAll(/\{(\w+)\}/g)];
+      if (!tokens.length) {
+        kept.push(line2);
+        continue;
+      }
+      let text = line2;
+      let missing = false;
+      for (const token of tokens) {
+        const key = token[1];
+        const value = values[key];
+        if (value === void 0 || value === null || value === "") {
+          missing = true;
+          break;
+        }
+        text = text.split(token[0]).join(String(value));
+      }
+      if (!missing) kept.push(text);
     }
-    if (typeof row2.sleepMinutes === "number") {
-      lines.push(`睡眠：${fmtSleep(row2.sleepMinutes)}`);
-      hasData = true;
-    }
-    if (typeof row2.heartAvg === "number") {
-      const range = typeof row2.heartMin === "number" && typeof row2.heartMax === "number" ? `（区间 ${fmtBpm(row2.heartMin)}–${fmtBpm(row2.heartMax)}）` : "";
-      lines.push(`心率均值：${fmtBpm(row2.heartAvg)} bpm${range}`);
-      hasData = true;
-    }
-    if (resting !== null) {
-      lines.push(`静息心率：${fmtBpm(resting)} bpm`);
-      hasData = true;
-    }
-    if (typeof row2.spo2 === "number") {
-      lines.push(`血氧：${fmtSpo2(row2.spo2)}%`);
-      hasData = true;
-    }
-    if (typeof row2.weightKg === "number") {
-      lines.push(`体重：${fmtWeight(row2.weightKg)} kg`);
-      hasData = true;
-    }
-    if (!hasData) return null;
-    lines.push(
-      "这些是设备同步来的客观数据。请在对话里自然地体现你注意到了对方今天的身体状态，不要逐条复述数字，不要编造这里没有给出的指标，也不要把它当成医疗诊断。"
-    );
-    return lines.join("\n");
+    const result = kept.join("\n").trim();
+    return result || null;
   };
-  var buildSnapshot = ({ cache }) => {
+  var buildValues = (cache, inject, ble) => {
+    const metrics = new Set(Array.isArray(inject.metrics) ? inject.metrics : []);
+    const row2 = todayRow(cache);
+    const sleep = sleepSnapshot(cache);
+    const live = isLiveHeart(ble);
+    const values = {};
+    values.date = monthDay(row2 ? row2.date : todayKey());
+    values.source = live ? "手环实时心率 + Health Connect" : "Health Connect";
+    if (metrics.has("steps") && row2 && typeof row2.steps === "number") {
+      values.steps = `${fmtSteps(row2.steps)} 步`;
+    }
+    if (metrics.has("sleep") && typeof sleep.minutes === "number" && sleep.minutes > 0) {
+      values.sleep = `${fmtSleep(sleep.minutes)}${sleep.isLastNight ? "（昨夜）" : ""}`;
+    }
+    if (metrics.has("heart")) {
+      if (live) {
+        values.heart = `${ble.bpm} bpm（手环实时）`;
+      } else if (row2 && typeof row2.heartAvg === "number") {
+        values.heart = `${fmtBpm(row2.heartAvg)} bpm`;
+      }
+    }
+    if (metrics.has("resting") && cache && typeof cache.restingHeartRate === "number" && cache.restingHeartRate > 0) {
+      values.resting = `${fmtBpm(cache.restingHeartRate)} bpm`;
+    }
+    if (metrics.has("spo2") && row2 && typeof row2.spo2 === "number") {
+      values.spo2 = `${fmtSpo2(row2.spo2)}%`;
+    }
+    if (metrics.has("weight") && row2 && typeof row2.weightKg === "number") {
+      values.weight = `${fmtWeight(row2.weightKg)} kg`;
+    }
+    return values;
+  };
+  var buildContext = ({ cache, settings, ble }) => {
+    const inject = settings && settings.inject;
+    if (!inject || !inject.enabled) return null;
+    const probability = typeof inject.probability === "number" ? inject.probability : 1;
+    if (probability <= 0) return null;
+    if (Math.random() >= probability) return null;
+    const live = isLiveHeart(ble);
+    const fresh = cache && cache.fetchedAt && Date.now() - cache.fetchedAt <= FRESH_WINDOW_MS;
+    if (!fresh && !live) return null;
+    const values = buildValues(cache, inject, ble);
+    return renderTemplate(inject.template, values);
+  };
+  var buildSnapshot = ({ cache, ble }) => {
     const row2 = cache ? todayRow(cache) : null;
-    if (!row2) return { available: false };
+    const live = isLiveHeart(ble);
+    if (!row2 && !live) return { available: false };
     return {
       available: true,
-      date: row2.date,
-      steps: typeof row2.steps === "number" ? row2.steps : null,
-      sleepMinutes: typeof row2.sleepMinutes === "number" ? row2.sleepMinutes : null,
-      heartAvg: typeof row2.heartAvg === "number" ? row2.heartAvg : null,
-      heartMin: typeof row2.heartMin === "number" ? row2.heartMin : null,
-      heartMax: typeof row2.heartMax === "number" ? row2.heartMax : null,
+      date: row2 ? row2.date : todayKey(),
+      steps: row2 && typeof row2.steps === "number" ? row2.steps : null,
+      sleepMinutes: (() => {
+        const sleep = sleepSnapshot(cache);
+        return typeof sleep.minutes === "number" ? sleep.minutes : null;
+      })(),
+      liveHeartRate: live ? ble.bpm : null,
+      heartAvg: row2 && typeof row2.heartAvg === "number" ? row2.heartAvg : null,
+      heartMin: row2 && typeof row2.heartMin === "number" ? row2.heartMin : null,
+      heartMax: row2 && typeof row2.heartMax === "number" ? row2.heartMax : null,
       restingHeartRate: cache && cache.restingHeartRate > 0 ? cache.restingHeartRate : null,
-      spo2: typeof row2.spo2 === "number" ? row2.spo2 : null,
-      weightKg: typeof row2.weightKg === "number" ? row2.weightKg : null,
-      fetchedAt: cache.fetchedAt || null
+      spo2: row2 && typeof row2.spo2 === "number" ? row2.spo2 : null,
+      weightKg: row2 && typeof row2.weightKg === "number" ? row2.weightKg : null,
+      fetchedAt: cache ? cache.fetchedAt || null : null
     };
   };
 
@@ -1793,8 +2138,9 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
 
   // src/main.js
   var ROOT = "roche-plugin-roche-health";
-  var VERSION = true ? "0.2.0" : "0.0.0";
-  var REFRESH_INTERVAL = 5 * 60 * 1e3;
+  var VERSION = true ? "0.3.0" : "0.0.0";
+  var TICK_INTERVAL = 60 * 1e3;
+  var STALE_AFTER = 5 * 60 * 1e3;
   var DOCK = [
     { id: "overview", label: "概览", icon: "overview" },
     { id: "trends", label: "趋势", icon: "trends" },
@@ -1809,6 +2155,7 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
     metric: "steps",
     range: 7,
     date: "",
+    calendarMonth: currentMonth(),
     settings: { ...DEFAULT_SETTINGS },
     status: null,
     cache: null,
@@ -1816,6 +2163,8 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
     error: "",
     timer: null,
     onClick: null,
+    onInput: null,
+    onVisible: null,
     onSchemeChange: null,
     unsubscribeBle: null,
     ble: {
@@ -1874,7 +2223,7 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
         appVersion: VERSION
       });
     }
-    return renderOverview({ cache: state.cache, status: state.status });
+    return renderOverview({ cache: state.cache, status: state.status, ble: state.ble });
   };
   var dockHtml = () => {
     if (state.view === "live") return "";
@@ -1892,10 +2241,16 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
     const app = state.root.querySelector(".rh-app");
     if (!app) return;
     const banner = !state.status ? "" : !state.status.available ? `<div class="rh-card rh-banner">${state.status.sdkStatus === "provider_update_required" ? "Health Connect 需要更新后才能读取数据" : "当前 Roche 未包含健康原生桥，更新到最新 APK 后即可读取"}</div>` : "";
+    const prevMain = app.querySelector(".rh-main");
+    const prevScroll = prevMain ? prevMain.scrollTop : 0;
     app.innerHTML = `
     <main class="rh-main">${banner}${viewHtml()}</main>
     ${dockHtml()}
   `;
+    const nextMain = app.querySelector(".rh-main");
+    if (nextMain) {
+      nextMain.scrollTop = animate ? 0 : prevScroll;
+    }
     const view = app.querySelector(".rh-view");
     if (view && animate) {
       view.classList.add("is-animating");
@@ -1985,11 +2340,52 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
     });
     if (state.view === "live") {
       applyLiveBpm(state.root, state.ble);
+      return;
+    }
+    if (state.view === "overview") {
+      applyOverviewBpm(state.root, state.ble);
     }
   };
   var scrollTop = () => {
     const main = state.root && state.root.querySelector(".rh-main");
     if (main) main.scrollTop = 0;
+  };
+  var saveTimer = null;
+  var scheduleSave = () => {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      saveSettings(state.roche, state.settings);
+    }, 400);
+  };
+  var onInput = (event) => {
+    const el = event.target;
+    if (!el || !el.dataset) return;
+    const act = el.dataset.act;
+    if (act === "inject-probability") {
+      const percent = Number(el.value) || 0;
+      state.settings.inject.probability = percent / 100;
+      const holder = el.parentElement;
+      const label = holder ? holder.querySelector(".rh-prob-value") : null;
+      if (label) label.textContent = `${percent}%`;
+      scheduleSave();
+      return;
+    }
+    if (act === "inject-template") {
+      state.settings.inject.template = el.value;
+      scheduleSave();
+    }
+  };
+  var tick = async () => {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    if (!state.status || !state.status.available) {
+      state.status = await probe();
+      render();
+    }
+    if (!state.status || !state.status.available) return;
+    const fetchedAt = state.cache && state.cache.fetchedAt ? state.cache.fetchedAt : 0;
+    if (Date.now() - fetchedAt < STALE_AFTER) return;
+    await refresh();
   };
   var onClick = async (event) => {
     const target = event.target && event.target.closest ? event.target.closest("[data-act]") : null;
@@ -2089,10 +2485,36 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
         render();
         return;
       case "toggle-inject":
-        state.settings.inject = !state.settings.inject;
+        state.settings.inject.enabled = !state.settings.inject.enabled;
         await saveSettings(state.roche, state.settings);
         render();
-        toast(state.settings.inject ? "已开启健康概况注入" : "已关闭注入");
+        toast(state.settings.inject.enabled ? "已开启健康概况注入" : "已关闭注入");
+        return;
+      case "inject-metric": {
+        const list = Array.isArray(state.settings.inject.metrics) ? state.settings.inject.metrics.slice() : [];
+        const next = list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+        state.settings.inject.metrics = next;
+        await saveSettings(state.roche, state.settings);
+        render();
+        return;
+      }
+      case "inject-reset":
+        state.settings.inject.template = DEFAULT_TEMPLATE;
+        await saveSettings(state.roche, state.settings);
+        render();
+        toast("已恢复默认模板");
+        return;
+      case "pick-date":
+        state.date = value;
+        render();
+        return;
+      case "cal-prev":
+        state.calendarMonth = shiftMonth(state.calendarMonth, -1);
+        render();
+        return;
+      case "cal-next":
+        state.calendarMonth = shiftMonth(state.calendarMonth, 1);
+        render();
         return;
       case "grant":
         try {
@@ -2152,6 +2574,8 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
     state.root = root;
     state.onClick = onClick;
     root.addEventListener("click", state.onClick);
+    state.onInput = onInput;
+    root.addEventListener("input", state.onInput);
     if (window.matchMedia) {
       const query = window.matchMedia("(prefers-color-scheme: light)");
       state.onSchemeChange = () => {
@@ -2184,9 +2608,13 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
       await refresh();
     }
     if (state.timer) clearInterval(state.timer);
-    state.timer = setInterval(() => {
-      if (state.status && state.status.available) refresh();
-    }, REFRESH_INTERVAL);
+    state.timer = setInterval(tick, TICK_INTERVAL);
+    state.onVisible = () => {
+      if (document.visibilityState === "visible") {
+        tick();
+      }
+    };
+    document.addEventListener("visibilitychange", state.onVisible);
   };
   var unmount = (container) => {
     if (state.timer) {
@@ -2204,8 +2632,19 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
       }
       state.unsubscribeBle = null;
     }
+    if (state.onVisible) {
+      document.removeEventListener("visibilitychange", state.onVisible);
+      state.onVisible = null;
+    }
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
     if (state.root && state.onClick) {
       state.root.removeEventListener("click", state.onClick);
+    }
+    if (state.root && state.onInput) {
+      state.root.removeEventListener("input", state.onInput);
     }
     state.root = null;
     state.roche = null;
@@ -2237,7 +2676,7 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
         scope: { conversationTypes: ["direct", "group"] },
         contextProvider: () => {
           try {
-            return buildContext({ cache: state.cache, settings: state.settings });
+            return buildContext({ cache: state.cache, settings: state.settings, ble: state.ble });
           } catch (error) {
             return null;
           }
@@ -2249,7 +2688,7 @@ ${R} .rh-history b { color: var(--rh-text); font-size: 16px; }
             parameters: { type: "object", properties: {} },
             execute: () => {
               try {
-                return buildSnapshot({ cache: state.cache });
+                return buildSnapshot({ cache: state.cache, ble: state.ble });
               } catch (error) {
                 return { available: false };
               }

@@ -211,12 +211,24 @@ try {
   check('30 天区间生效', range30 === true);
 
   check('点击 Dock「记录」', await tap(client, '[data-act="nav"][data-value="records"]'));
-  const dateCount = await client.evaluate("document.querySelectorAll('.rh-date-item').length");
-  check('记录页日期条渲染', dateCount >= 7, `${dateCount} 天`);
+  const dayCells = await client.evaluate("document.querySelectorAll('.rh-cal-cell:not(.is-empty)').length");
+  check('记录页月历渲染', dayCells >= 28, `${dayCells} 格`);
+
+  const monthTitleBefore = await client.evaluate("(document.querySelector('.rh-cal-title')||{}).textContent||''");
+  check('点击上个月', await tap(client, '[data-act="cal-prev"]'));
+  const monthTitleAfter = await client.evaluate("(document.querySelector('.rh-cal-title')||{}).textContent||''");
+  check('月历可切换月份', !!monthTitleAfter && monthTitleBefore !== monthTitleAfter, `${monthTitleBefore} -> ${monthTitleAfter}`);
+
+  check('点击月历日期', await tap(client, '.rh-cal-cell:not(.is-empty):not(.is-selected)'));
+  const picked = await client.evaluate("!!document.querySelector('.rh-cal-cell.is-selected')");
+  check('日期选中态生效', picked === true);
 
   check('点击 Dock「设置」', await tap(client, '[data-act="nav"][data-value="settings"]'));
-  const permCount = await client.evaluate("document.querySelectorAll('.rh-perm').length");
+  const permCount = await client.evaluate("document.querySelectorAll('.rh-perm:not(.rh-perm-toggle)').length");
   check('设置页权限标签渲染', permCount === 6, `${permCount} 项`);
+
+  const toggleCount = await client.evaluate("document.querySelectorAll('.rh-perm-toggle').length");
+  check('注入指标可多选', toggleCount === 6, `${toggleCount} 项`);
 
   check('点击「浅色」', await tap(client, '[data-act="theme"][data-value="light"]'));
   const theme = await client.evaluate("document.querySelector('.roche-plugin-roche-health').dataset.theme");
@@ -229,6 +241,29 @@ try {
   check('点击注入开关', await tap(client, '.rh-switch[data-act="toggle-inject"]'));
   const injectOn = await client.evaluate("!!document.querySelector('.rh-switch.is-on')");
   check('注入开关开启', injectOn === true);
+
+  // 概率 0 → 一律不注入
+  await client.evaluate(
+    "(function(){var el=document.querySelector('[data-act=\"inject-probability\"]');if(!el)return false;el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}));return true})()"
+  );
+  const blocked = await client.evaluate('window.__plugin.chat.contextProvider({})');
+  check('概率 0% 时不注入', blocked === null || blocked === undefined, String(blocked));
+
+  // 概率 100 → 必注入
+  await client.evaluate(
+    "(function(){var el=document.querySelector('[data-act=\"inject-probability\"]');if(!el)return false;el.value='100';el.dispatchEvent(new Event('input',{bubbles:true}));return true})()"
+  );
+  const injected = await client.evaluate('window.__plugin.chat.contextProvider({})');
+  check('概率 100% 时注入', typeof injected === 'string' && injected.includes('健康概况'));
+
+  // 取消勾选体重 → 体重那一行被丢弃
+  check('取消勾选「体重」', await tap(client, '[data-act="inject-metric"][data-value="weight"]'));
+  const withoutWeight = await client.evaluate('window.__plugin.chat.contextProvider({})');
+  check(
+    '未勾选指标不出现在上下文里',
+    typeof withoutWeight === 'string' && !withoutWeight.includes('体重'),
+    typeof withoutWeight === 'string' ? `含体重=${withoutWeight.includes('体重')}` : String(withoutWeight)
+  );
 
   const context = await client.evaluate('(window.__plugin.chat.contextProvider({})||"")');
   check('contextProvider 输出健康上下文', typeof context === 'string' && context.includes('步数'), context.split('\n')[0] || '(空)');
@@ -262,6 +297,16 @@ try {
     8000
   );
   check('连接后显示实时 BPM', !!bpmShown);
+
+  // 连接状态下概览卡应显示实时心率
+  check('返回概览（连接中）', await tap(client, '[data-act="back"]'));
+  const overviewLive = await client.evaluate("(document.querySelector('.rh-hero-label')||{}).textContent||''");
+  check('概览卡显示实时心率', overviewLive === '实时心率', overviewLive);
+
+  const liveContext = await client.evaluate('window.__plugin.chat.contextProvider({})');
+  check('注入内容带实时心率', typeof liveContext === 'string' && liveContext.includes('实时'), String(liveContext).slice(0, 40));
+
+  check('再次进入实时页', await tap(client, '[data-act="open-live"]'));
 
   // 断开
   check('点击断开连接', await tap(client, '[data-act="ble-disconnect"]'));

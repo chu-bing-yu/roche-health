@@ -12,7 +12,7 @@ import {
   greeting,
   fmtTime
 } from '../format.js';
-import { todayRow, previousRow, progress, healthSummary, sleepSnapshot } from '../derive.js';
+import { todayRow, previousRow, progress, healthSummary, sleepSnapshot, heartZone } from '../derive.js';
 
 const trendHtml = (current, previous, unit) => {
   const result = compare(current, previous, unit);
@@ -20,13 +20,14 @@ const trendHtml = (current, previous, unit) => {
   return `<span class="rh-trend ${result.dir}">${result.text}</span>`;
 };
 
-export const renderOverview = ({ cache, status }) => {
+export const renderOverview = ({ cache, status, ble }) => {
   const today = todayRow(cache);
   const previous = previousRow(cache);
   const sleep = sleepSnapshot(cache);
   const resting = cache && typeof cache.restingHeartRate === 'number' ? cache.restingHeartRate : null;
 
-  const heartValue = today && typeof today.heartAvg === 'number' ? today.heartAvg : resting;
+  const live = !!ble && ble.connected === true && typeof ble.bpm === 'number' && ble.bpm > 0;
+  const heartValue = live ? ble.bpm : today && typeof today.heartAvg === 'number' ? today.heartAvg : resting;
   const steps = today ? today.steps : null;
   const sleepMinutes = sleep.minutes;
   const spo2 = today ? today.spo2 : null;
@@ -51,12 +52,20 @@ export const renderOverview = ({ cache, status }) => {
         ${pill}
       </div>
 
-      <button class="rh-card rh-hero rh-hero-btn" data-act="open-live">
+      <button class="rh-card rh-hero rh-hero-btn${live ? ' is-live' : ''}" data-act="open-live">
         <div class="rh-hero-info">
-          <div class="rh-hero-label">今日心率</div>
+          <div class="rh-hero-label">${live ? '实时心率' : '今日心率'}</div>
           <div class="rh-hero-main">${fmtBpm(heartValue)}<small>bpm</small></div>
-          <div class="rh-hero-sub">静息 <b>${fmtBpm(resting)}</b> bpm · 昨夜睡眠 <b>${fmtSleep(sleepMinutes)}</b></div>
-          <div class="rh-hero-foot">实时心率 <span>连接手环</span> ${icon('chevronRight', { size: 14 })}</div>
+          <div class="rh-hero-sub">${
+            live
+              ? `<b>${ble.deviceName || '手环'}</b> · ${heartZone(ble.bpm)}`
+              : `静息 <b>${fmtBpm(resting)}</b> bpm · 昨夜睡眠 <b>${fmtSleep(sleepMinutes)}</b>`
+          }</div>
+          <div class="rh-hero-foot">${
+            live
+              ? `实时更新 ${fmtTime(ble.lastTs)} ${icon('chevronRight', { size: 14 })}`
+              : `实时心率 <span>连接手环</span> ${icon('chevronRight', { size: 14 })}`
+          }</div>
         </div>
         ${ring({
           value: heartValue,
@@ -64,7 +73,7 @@ export const renderOverview = ({ cache, status }) => {
           max: 150,
           size: 132,
           stroke: 10,
-          caption: sleep.minutes === null ? '等待数据' : '昨夜睡眠',
+          caption: live ? heartZone(ble.bpm) : sleep.minutes === null ? '等待数据' : '昨夜睡眠',
           unit: 'bpm',
           tone: 'heart'
         })}
@@ -134,6 +143,42 @@ export const renderOverview = ({ cache, status }) => {
       </div>
     </div>
   `;
+};
+
+/** 收到实时心率时只更新概览卡的数字，避免整页重渲染 */
+export const applyOverviewBpm = (root, ble) => {
+  if (!root || !ble || !ble.connected || !(ble.bpm > 0)) return;
+
+  const valueEl = root.querySelector('.rh-hero-main');
+  if (valueEl) valueEl.innerHTML = `${ble.bpm}<small>bpm</small>`;
+
+  const labelEl = root.querySelector('.rh-hero-label');
+  if (labelEl) labelEl.textContent = '实时心率';
+
+  const subEl = root.querySelector('.rh-hero-sub');
+  if (subEl) subEl.innerHTML = `<b>${ble.deviceName || '手环'}</b> · ${heartZone(ble.bpm)}`;
+
+  const footEl = root.querySelector('.rh-hero-foot');
+  if (footEl) footEl.textContent = `实时更新 ${fmtTime(ble.lastTs)}`;
+
+  const ringValue = root.querySelector('.rh-ring-value');
+  if (ringValue) ringValue.innerHTML = `${ble.bpm}<span>bpm</span>`;
+
+  const caption = root.querySelector('.rh-ring-caption');
+  if (caption) caption.textContent = heartZone(ble.bpm);
+
+  const arc = root.querySelector('.rh-ring-arc');
+  if (arc) {
+    const size = 132;
+    const stroke = 10;
+    const radius = (size - stroke) / 2;
+    const circumference = 2 * Math.PI * radius;
+    const ratio = Math.max(0.02, Math.min(1, (ble.bpm - 45) / (150 - 45)));
+    arc.setAttribute(
+      'stroke-dasharray',
+      `${(circumference * ratio).toFixed(2)} ${(circumference - circumference * ratio).toFixed(2)}`
+    );
+  }
 };
 
 const todayKeySafe = (cache) => {

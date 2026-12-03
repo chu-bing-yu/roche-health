@@ -1,7 +1,7 @@
 import { icon } from '../icons.js';
 import { ring } from '../charts.js';
 import { fmtBpm, fmtTime } from '../format.js';
-import { todayRow } from '../derive.js';
+import { todayRow, heartZone } from '../derive.js';
 
 const signalBars = (rssi) => {
   const strength = typeof rssi === 'number' ? Math.max(0, Math.min(4, Math.round((rssi + 100) / 17))) : 0;
@@ -29,12 +29,7 @@ const phaseLabel = (ble) => {
   }
 };
 
-const zoneOf = (bpm) => {
-  if (!bpm || bpm <= 0) return '';
-  if (bpm < 90) return '静息区间';
-  if (bpm < 130) return '燃脂区间';
-  return '有氧区间';
-};
+const zoneOf = heartZone;
 
 const deviceList = (ble) => {
   if (!ble.devices.length) {

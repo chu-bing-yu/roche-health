@@ -1,5 +1,21 @@
 import { fmtTime } from '../format.js';
 import { icon } from '../icons.js';
+import { INJECT_METRICS, DEFAULT_TEMPLATE } from '../store.js';
+
+const METRIC_LABEL = {
+  steps: '步数',
+  sleep: '睡眠',
+  heart: '心率',
+  resting: '静息心率',
+  spo2: '血氧',
+  weight: '体重'
+};
+
+const escapeHtml = (value) =>
+  String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 
 const PERMISSION_LABEL = {
   READ_STEPS: '步数',
@@ -33,7 +49,15 @@ const statusText = (status) => {
 
 export const renderSettings = ({ status, settings, cache, appVersion }) => {
   const theme = settings.theme || 'dark';
-  const inject = !!settings.inject;
+  const injectConfig = settings.inject || {};
+  const inject = !!injectConfig.enabled;
+  const probabilityPercent = Math.round(
+    (typeof injectConfig.probability === 'number' ? injectConfig.probability : 1) * 100
+  );
+  const injectMetrics = Array.isArray(injectConfig.metrics) && injectConfig.metrics.length
+    ? injectConfig.metrics
+    : INJECT_METRICS.slice();
+  const injectTemplate = injectConfig.template || DEFAULT_TEMPLATE;
   const dayCount = cache && Array.isArray(cache.days) ? cache.days.length : 0;
 
   return `
@@ -85,6 +109,38 @@ export const renderSettings = ({ status, settings, cache, appVersion }) => {
           </div>
           <button class="rh-switch${inject ? ' is-on' : ''}" data-act="toggle-inject"><i></i></button>
         </div>
+
+        <div class="rh-sub">
+          <div class="rh-sub-label">每轮命中概率 <b class="rh-prob-value">${probabilityPercent}%</b></div>
+          <input class="rh-range" type="range" min="0" max="100" step="5"
+            value="${probabilityPercent}" data-act="inject-probability" />
+          <div class="rh-note">每轮聊天按这个概率决定带不带健康上下文；0% 等于关闭。</div>
+        </div>
+
+        <div class="rh-sub">
+          <div class="rh-sub-label">注入哪些指标</div>
+          <div class="rh-perms">
+            ${INJECT_METRICS.map((key) => {
+              const on = injectMetrics.includes(key);
+              return `<button class="rh-perm rh-perm-toggle${on ? ' is-on' : ''}" data-act="inject-metric" data-value="${key}">${METRIC_LABEL[key]}</button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="rh-sub">
+          <div class="rh-sub-label">提示词模板</div>
+          <textarea class="rh-template" rows="8" spellcheck="false" data-act="inject-template">${escapeHtml(
+            injectTemplate
+          )}</textarea>
+          <div class="rh-note">
+            可用占位符：{date} {steps} {sleep} {heart} {resting} {spo2} {weight} {source}。
+            某项没有数据时，包含它的那一行会自动隐藏。
+          </div>
+          <div class="rh-actions">
+            <button class="rh-btn" data-act="inject-reset">恢复默认模板</button>
+          </div>
+        </div>
+
         <div class="rh-note">最后读取：${fmtTime(cache && cache.fetchedAt)}；数据超过 6 小时后不再注入，避免角色用到过时信息。</div>
       </div>
 

@@ -1,8 +1,17 @@
 import { css } from './style.js';
 import { icon } from './icons.js';
 import * as bridge from './bridge.js';
-import { loadSettings, saveSettings, loadCache, saveCache, clearCache, DEFAULT_SETTINGS } from './store.js';
-import { renderOverview } from './views/overview.js';
+import {
+  loadSettings,
+  saveSettings,
+  loadCache,
+  saveCache,
+  clearCache,
+  DEFAULT_SETTINGS,
+  DEFAULT_TEMPLATE
+} from './store.js';
+import { renderOverview, applyOverviewBpm } from './views/overview.js';
+import { currentMonth, shiftMonth } from './views/calendar.js';
 import { renderTrends } from './views/trends.js';
 import { renderRecords } from './views/records.js';
 import { renderSettings } from './views/settings.js';
@@ -14,7 +23,8 @@ import { todayKey } from './format.js';
 
 const ROOT = 'roche-plugin-roche-health';
 const VERSION = typeof __VERSION__ === 'string' ? __VERSION__ : '0.0.0';
-const REFRESH_INTERVAL = 5 * 60 * 1000;
+const TICK_INTERVAL = 60 * 1000;
+const STALE_AFTER = 5 * 60 * 1000;
 
 const DOCK = [
   { id: 'overview', label: '概览', icon: 'overview' },
@@ -31,6 +41,7 @@ const state = {
   metric: 'steps',
   range: 7,
   date: '',
+  calendarMonth: currentMonth(),
   settings: { ...DEFAULT_SETTINGS },
   status: null,
   cache: null,
@@ -38,6 +49,8 @@ const state = {
   error: '',
   timer: null,
   onClick: null,
+  onInput: null,
+  onVisible: null,
   onSchemeChange: null,
   unsubscribeBle: null,
   ble: {
@@ -100,7 +113,7 @@ const viewHtml = () => {
       appVersion: VERSION
     });
   }
-  return renderOverview({ cache: state.cache, status: state.status });
+  return renderOverview({ cache: state.cache, status: state.status, ble: state.ble });
 };
 
 const dockHtml = () => {
@@ -133,10 +146,18 @@ const render = (options = {}) => {
         }</div>`
       : '';
 
+  const prevMain = app.querySelector('.rh-main');
+  const prevScroll = prevMain ? prevMain.scrollTop : 0;
+
   app.innerHTML = `
     <main class="rh-main">${banner}${viewHtml()}</main>
     ${dockHtml()}
   `;
+
+  const nextMain = app.querySelector('.rh-main');
+  if (nextMain) {
+    nextMain.scrollTop = animate ? 0 : prevScroll;
+  }
 
   const view = app.querySelector('.rh-view');
   if (view && animate) {
@@ -241,12 +262,67 @@ const onBleSample = (payload) => {
 
   if (state.view === 'live') {
     applyLiveBpm(state.root, state.ble);
+    return;
+  }
+
+  if (state.view === 'overview') {
+    applyOverviewBpm(state.root, state.ble);
   }
 };
 
 const scrollTop = () => {
   const main = state.root && state.root.querySelector('.rh-main');
   if (main) main.scrollTop = 0;
+};
+
+let saveTimer = null;
+
+const scheduleSave = () => {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    saveSettings(state.roche, state.settings);
+  }, 400);
+};
+
+const onInput = (event) => {
+  const el = event.target;
+  if (!el || !el.dataset) return;
+
+  const act = el.dataset.act;
+
+  if (act === 'inject-probability') {
+    const percent = Number(el.value) || 0;
+    state.settings.inject.probability = percent / 100;
+
+    const holder = el.parentElement;
+    const label = holder ? holder.querySelector('.rh-prob-value') : null;
+    if (label) label.textContent = `${percent}%`;
+
+    scheduleSave();
+    return;
+  }
+
+  if (act === 'inject-template') {
+    state.settings.inject.template = el.value;
+    scheduleSave();
+  }
+};
+
+const tick = async () => {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+
+  if (!state.status || !state.status.available) {
+    state.status = await bridge.probe();
+    render();
+  }
+
+  if (!state.status || !state.status.available) return;
+
+  const fetchedAt = state.cache && state.cache.fetchedAt ? state.cache.fetchedAt : 0;
+  if (Date.now() - fetchedAt < STALE_AFTER) return;
+
+  await refresh();
 };
 
 const onClick = async (event) => {
@@ -365,10 +441,41 @@ const onClick = async (event) => {
       return;
 
     case 'toggle-inject':
-      state.settings.inject = !state.settings.inject;
+      state.settings.inject.enabled = !state.settings.inject.enabled;
       await saveSettings(state.roche, state.settings);
       render();
-      toast(state.settings.inject ? '已开启健康概况注入' : '已关闭注入');
+      toast(state.settings.inject.enabled ? '已开启健康概况注入' : '已关闭注入');
+      return;
+
+    case 'inject-metric': {
+      const list = Array.isArray(state.settings.inject.metrics) ? state.settings.inject.metrics.slice() : [];
+      const next = list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+      state.settings.inject.metrics = next;
+      await saveSettings(state.roche, state.settings);
+      render();
+      return;
+    }
+
+    case 'inject-reset':
+      state.settings.inject.template = DEFAULT_TEMPLATE;
+      await saveSettings(state.roche, state.settings);
+      render();
+      toast('已恢复默认模板');
+      return;
+
+    case 'pick-date':
+      state.date = value;
+      render();
+      return;
+
+    case 'cal-prev':
+      state.calendarMonth = shiftMonth(state.calendarMonth, -1);
+      render();
+      return;
+
+    case 'cal-next':
+      state.calendarMonth = shiftMonth(state.calendarMonth, 1);
+      render();
       return;
 
     case 'grant':
@@ -438,6 +545,9 @@ const mount = async (container, roche) => {
   state.onClick = onClick;
   root.addEventListener('click', state.onClick);
 
+  state.onInput = onInput;
+  root.addEventListener('input', state.onInput);
+
   if (window.matchMedia) {
     const query = window.matchMedia('(prefers-color-scheme: light)');
     state.onSchemeChange = () => {
@@ -478,9 +588,14 @@ const mount = async (container, roche) => {
   }
 
   if (state.timer) clearInterval(state.timer);
-  state.timer = setInterval(() => {
-    if (state.status && state.status.available) refresh();
-  }, REFRESH_INTERVAL);
+  state.timer = setInterval(tick, TICK_INTERVAL);
+
+  state.onVisible = () => {
+    if (document.visibilityState === 'visible') {
+      tick();
+    }
+  };
+  document.addEventListener('visibilitychange', state.onVisible);
 };
 
 const unmount = (container) => {
@@ -503,8 +618,22 @@ const unmount = (container) => {
     state.unsubscribeBle = null;
   }
 
+  if (state.onVisible) {
+    document.removeEventListener('visibilitychange', state.onVisible);
+    state.onVisible = null;
+  }
+
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+
   if (state.root && state.onClick) {
     state.root.removeEventListener('click', state.onClick);
+  }
+
+  if (state.root && state.onInput) {
+    state.root.removeEventListener('input', state.onInput);
   }
 
   state.root = null;
@@ -540,7 +669,7 @@ const register = () => {
       scope: { conversationTypes: ['direct', 'group'] },
       contextProvider: () => {
         try {
-          return buildContext({ cache: state.cache, settings: state.settings });
+          return buildContext({ cache: state.cache, settings: state.settings, ble: state.ble });
         } catch (error) {
           return null;
         }
@@ -552,7 +681,7 @@ const register = () => {
           parameters: { type: 'object', properties: {} },
           execute: () => {
             try {
-              return buildSnapshot({ cache: state.cache });
+              return buildSnapshot({ cache: state.cache, ble: state.ble });
             } catch (error) {
               return { available: false };
             }

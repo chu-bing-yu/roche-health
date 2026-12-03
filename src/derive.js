@@ -151,6 +151,13 @@ export const weekCompare = (cache, metric) => {
   };
 };
 
+export const heartZone = (bpm) => {
+  if (typeof bpm !== 'number' || bpm <= 0) return '';
+  if (bpm < 90) return '静息区间';
+  if (bpm < 130) return '燃脂区间';
+  return '有氧区间';
+};
+
 export const progress = (value, goal) => {
   if (typeof value !== 'number' || !goal) return 0;
   return Math.max(0, Math.min(1, value / goal));
