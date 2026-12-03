@@ -1,0 +1,260 @@
+/**
+ * 无头 Edge 冒烟：真实坐标点按 + 命中测试
+ * 覆盖：四屏切换、指标胶囊、7/30 天、主题切换、注入开关、chat.contextProvider
+ * 运行：node build.mjs && node tests/e2e.mjs
+ */
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { extname, join, resolve } from 'node:path';
+
+const ROOT = resolve('.');
+const EDGE = process.env.EDGE_PATH || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const HTTP_PORT = 8300 + Math.floor(Math.random() * 300);
+const CDP_PORT = 9500 + Math.floor(Math.random() * 300);
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json'
+};
+
+const results = [];
+
+function check(name, ok, detail) {
+  results.push({ name, ok: !!ok, detail: detail === undefined ? '' : String(detail) });
+  console.log(`${ok ? 'PASS  ' : 'FAIL  '}${name}${detail === undefined ? '' : `  -> ${detail}`}`);
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function startServer() {
+  const server = createServer(async (req, res) => {
+    try {
+      const url = decodeURIComponent(String(req.url || '/').split('?')[0]);
+      const file = resolve(ROOT, `.${url === '/' ? '/preview/index.html' : url}`);
+      if (!file.startsWith(ROOT)) {
+        res.writeHead(403).end('forbidden');
+        return;
+      }
+      const info = await stat(file);
+      if (!info.isFile()) throw new Error('not a file');
+      res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream' });
+      res.end(await readFile(file));
+    } catch (error) {
+      res.writeHead(404).end('not found');
+    }
+  });
+
+  return new Promise((ok) => server.listen(HTTP_PORT, '127.0.0.1', () => ok(server)));
+}
+
+async function waitForCdp() {
+  for (let i = 0; i < 200; i += 1) {
+    try {
+      const list = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json();
+      const page = list.find((item) => item.type === 'page' && item.webSocketDebuggerUrl);
+      if (page) return page.webSocketDebuggerUrl;
+    } catch (error) {
+      // 等待端口
+    }
+    await sleep(200);
+  }
+  throw new Error('Edge 调试端口没有就绪');
+}
+
+function createClient(wsUrl) {
+  const ws = new WebSocket(wsUrl);
+  let seq = 0;
+  const pending = new Map();
+  const ready = new Promise((ok, bad) => {
+    ws.addEventListener('open', () => ok());
+    ws.addEventListener('error', (error) => bad(error));
+  });
+
+  ws.addEventListener('message', (event) => {
+    let message;
+    try {
+      message = JSON.parse(event.data);
+    } catch (error) {
+      return;
+    }
+    if (!message.id || !pending.has(message.id)) return;
+    const task = pending.get(message.id);
+    pending.delete(message.id);
+    message.error ? task.bad(new Error(message.error.message)) : task.ok(message.result);
+  });
+
+  function send(method, params) {
+    const id = (seq += 1);
+    return ready.then(
+      () =>
+        new Promise((ok, bad) => {
+          pending.set(id, { ok, bad });
+          ws.send(JSON.stringify({ id, method, params: params || {} }));
+        })
+    );
+  }
+
+  async function evaluate(expression) {
+    const res = await send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true
+    });
+    if (res.exceptionDetails) {
+      const details = res.exceptionDetails;
+      throw new Error(`页面脚本异常：${(details.exception && details.exception.description) || details.text}`);
+    }
+    return res.result ? res.result.value : undefined;
+  }
+
+  return { send, evaluate, close: () => ws.close() };
+}
+
+async function waitFor(client, expression, timeout = 8000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    try {
+      const value = await client.evaluate(expression);
+      if (value) return value;
+    } catch (error) {
+      // 页面还在加载
+    }
+    await sleep(120);
+  }
+  return null;
+}
+
+const centerExpr = (selector) =>
+  `(function(){var el=document.querySelector(${JSON.stringify(selector)});` +
+  'if(!el)return "";var r=el.getBoundingClientRect();' +
+  'if(!r.width||!r.height)return "";' +
+  'return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2});})()';
+
+const hitExpr = (selector, x, y) =>
+  `(function(){var t=document.querySelector(${JSON.stringify(selector)});` +
+  'var el=document.elementFromPoint(' + x + ',' + y + ');' +
+  'if(!t||!el)return false;' +
+  'return t===el||t.contains(el);})()';
+
+async function tap(client, selector) {
+  const box = await client.evaluate(centerExpr(selector));
+  if (!box) return false;
+
+  const point = JSON.parse(box);
+  const hit = await client.evaluate(hitExpr(selector, point.x, point.y));
+  if (!hit) {
+    console.log(`[warn] ${selector} 中心点被遮挡，命中测试失败`);
+    return false;
+  }
+
+  await client.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: point.x, y: point.y, button: 'left', clickCount: 1 });
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: point.x, y: point.y, button: 'left', clickCount: 1 });
+  await sleep(220);
+  return true;
+}
+
+const server = await startServer();
+const profile = mkdtempSync(join(tmpdir(), 'rh-e2e-'));
+const edge = spawn(
+  EDGE,
+  [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-sandbox',
+    '--no-first-run',
+    `--remote-debugging-port=${CDP_PORT}`,
+    `--user-data-dir=${profile}`,
+    '--window-size=430,900',
+    `http://127.0.0.1:${HTTP_PORT}/preview/index.html`
+  ],
+  { stdio: process.env.E2E_DEBUG || process.argv.includes('--debug') ? 'inherit' : 'ignore' }
+);
+
+let client = null;
+
+try {
+  client = createClient(await waitForCdp());
+  await client.send('Runtime.enable');
+  await client.evaluate(
+    'window.__errors=[];' +
+      'window.addEventListener("error",function(e){window.__errors.push(String(e.message))});' +
+      'window.addEventListener("unhandledrejection",function(e){window.__errors.push("rej:"+String((e.reason&&e.reason.message)||e.reason))});true'
+  );
+
+  const mounted = await waitFor(client, "!!document.querySelector('.roche-plugin-roche-health')", 15000);
+  check('插件挂载成功', mounted);
+  if (!mounted) throw new Error('挂载失败');
+
+  const heroValue = await client.evaluate("(document.querySelector('.rh-hero-main')||{}).textContent||''");
+  check('今日概览渲染心率数字', /\d/.test(heroValue), heroValue.trim());
+
+  const metricCount = await client.evaluate("document.querySelectorAll('.rh-metric').length");
+  check('四宫格指标卡存在', metricCount === 4, `${metricCount} 张`);
+
+  check('点击 Dock「趋势」', await tap(client, '[data-act="nav"][data-value="trends"]'));
+  const hasChart = await client.evaluate("!!document.querySelector('.rh-chart-svg')");
+  check('趋势页折线图渲染', hasChart === true || hasChart === 1);
+
+  const stepsPath = await client.evaluate("(document.querySelector('.rh-chart-svg path')||{}).getAttribute ? !!document.querySelector('.rh-chart-svg path') : false");
+  check('折线图有 path', !!stepsPath);
+
+  check('点击指标「心率」', await tap(client, '[data-act="metric"][data-value="heart"]'));
+  const heartActive = await client.evaluate("!!document.querySelector('.rh-pill.is-active[data-value=\"heart\"]')");
+  check('心率胶囊选中', heartActive === true);
+
+  check('点击「30 天」', await tap(client, '[data-act="range"][data-value="30"]'));
+  const range30 = await client.evaluate("!!document.querySelector('[data-act=\"range\"][data-value=\"30\"].is-active')");
+  check('30 天区间生效', range30 === true);
+
+  check('点击 Dock「记录」', await tap(client, '[data-act="nav"][data-value="records"]'));
+  const dateCount = await client.evaluate("document.querySelectorAll('.rh-date-item').length");
+  check('记录页日期条渲染', dateCount >= 7, `${dateCount} 天`);
+
+  check('点击 Dock「设置」', await tap(client, '[data-act="nav"][data-value="settings"]'));
+  const permCount = await client.evaluate("document.querySelectorAll('.rh-perm').length");
+  check('设置页权限标签渲染', permCount === 6, `${permCount} 项`);
+
+  check('点击「浅色」', await tap(client, '[data-act="theme"][data-value="light"]'));
+  const theme = await client.evaluate("document.querySelector('.roche-plugin-roche-health').dataset.theme");
+  check('浅色主题生效', theme === 'light', theme);
+
+  check('点击「深色」', await tap(client, '[data-act="theme"][data-value="dark"]'));
+  const themeBack = await client.evaluate("document.querySelector('.roche-plugin-roche-health').dataset.theme");
+  check('深色主题生效', themeBack === 'dark', themeBack);
+
+  check('点击注入开关', await tap(client, '.rh-switch[data-act="toggle-inject"]'));
+  const injectOn = await client.evaluate("!!document.querySelector('.rh-switch.is-on')");
+  check('注入开关开启', injectOn === true);
+
+  const context = await client.evaluate('(window.__plugin.chat.contextProvider({})||"")');
+  check('contextProvider 输出健康上下文', typeof context === 'string' && context.includes('步数'), context.split('\n')[0] || '(空)');
+
+  const snapshot = await client.evaluate('JSON.stringify(window.__plugin.chat.tools[0].execute({},{}))');
+  const snapshotObj = JSON.parse(snapshot || '{}');
+  check('health_today 工具返回可用数据', snapshotObj.available === true && typeof snapshotObj.steps === 'number', `steps=${snapshotObj.steps}`);
+
+  const bridgeCalls = await client.evaluate('JSON.stringify(window.__previewState.calls||[])');
+  check('原生桥被调用 readDaily', String(bridgeCalls).includes('readDaily'));
+
+  const errors = await client.evaluate('JSON.stringify(window.__errors||[])');
+  check('无未捕获脚本错误', errors === '[]', errors);
+} catch (error) {
+  check('e2e 执行', false, error && error.message ? error.message : String(error));
+} finally {
+  if (client) client.close();
+  edge.kill();
+  server.close();
+  try {
+    rmSync(profile, { recursive: true, force: true });
+  } catch (error) {
+    // 忽略清理失败
+  }
+
+  const failed = results.filter((item) => !item.ok).length;
+  console.log(`\n${results.length - failed}/${results.length} 通过`);
+  if (failed > 0) process.exitCode = 1;
+}

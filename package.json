@@ -1,0 +1,10 @@
+{
+  "name": "roche-health",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Roche 健康插件：读取 Health Connect 的步数、睡眠、心率、血氧、体重，并把今日概况注入主聊天。",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  }
+}

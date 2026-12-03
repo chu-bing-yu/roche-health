@@ -1,0 +1,374 @@
+import { css } from './style.js';
+import * as bridge from './bridge.js';
+import { loadSettings, saveSettings, loadCache, saveCache, clearCache, DEFAULT_SETTINGS } from './store.js';
+import { renderOverview } from './views/overview.js';
+import { renderTrends } from './views/trends.js';
+import { renderRecords } from './views/records.js';
+import { renderSettings } from './views/settings.js';
+import { buildContext, buildSnapshot } from './chat.js';
+import { exportCsv, exportJson } from './exporter.js';
+import { todayKey } from './format.js';
+
+const ROOT = 'roche-plugin-roche-health';
+const VERSION = typeof __VERSION__ === 'string' ? __VERSION__ : '0.0.0';
+const REFRESH_INTERVAL = 5 * 60 * 1000;
+
+const DOCK = [
+  { id: 'overview', label: '概览', icon: '🫀' },
+  { id: 'trends', label: '趋势', icon: '📈' },
+  { id: 'records', label: '记录', icon: '🗓️' },
+  { id: 'settings', label: '设置', icon: '⚙️' }
+];
+
+const state = {
+  container: null,
+  roche: null,
+  root: null,
+  view: 'overview',
+  metric: 'steps',
+  range: 7,
+  date: '',
+  settings: { ...DEFAULT_SETTINGS },
+  status: null,
+  cache: null,
+  loading: false,
+  error: '',
+  timer: null,
+  onClick: null,
+  onSchemeChange: null
+};
+
+const resolveTheme = (preference) => {
+  if (preference === 'system') {
+    const query = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+    return query && query.matches ? 'light' : 'dark';
+  }
+  return preference === 'light' ? 'light' : 'dark';
+};
+
+const normalizeCache = (result) => {
+  const days = result && Array.isArray(result.days) ? result.days.slice() : [];
+  return {
+    fetchedAt: result && typeof result.fetchedAt === 'number' ? result.fetchedAt : Date.now(),
+    granted: result && Array.isArray(result.granted) ? result.granted : [],
+    restingHeartRate: result && typeof result.restingHeartRate === 'number' ? result.restingHeartRate : -1,
+    days
+  };
+};
+
+const latestDate = () => {
+  if (state.cache && Array.isArray(state.cache.days) && state.cache.days.length) {
+    return state.cache.days[state.cache.days.length - 1].date;
+  }
+  return todayKey();
+};
+
+const viewHtml = () => {
+  if (state.view === 'trends') {
+    return renderTrends({ cache: state.cache, view: state });
+  }
+  if (state.view === 'records') {
+    return renderRecords({ cache: state.cache, view: { ...state, date: state.date || latestDate() } });
+  }
+  if (state.view === 'settings') {
+    return renderSettings({
+      status: state.status,
+      settings: state.settings,
+      cache: state.cache,
+      appVersion: VERSION
+    });
+  }
+  return renderOverview({ cache: state.cache, status: state.status });
+};
+
+const dockHtml = () =>
+  `<nav class="rh-dock">${DOCK.map(
+    (item) => `<button class="rh-dock-item${state.view === item.id ? ' is-active' : ''}" data-act="nav" data-value="${item.id}">
+      <span class="rh-dock-ico">${item.icon}</span>
+      <span>${item.label}</span>
+    </button>`
+  ).join('')}</nav>`;
+
+const render = () => {
+  if (!state.root) return;
+
+  state.root.dataset.theme = resolveTheme(state.settings.theme);
+
+  const app = state.root.querySelector('.rh-app');
+  if (!app) return;
+
+  const banner = !state.status
+    ? ''
+    : !state.status.available
+      ? `<div class="rh-card rh-banner">${
+          state.status.sdkStatus === 'provider_update_required'
+            ? 'Health Connect 需要更新后才能读取数据'
+            : '当前 Roche 未包含健康原生桥，更新到最新 APK 后即可读取'
+        }</div>`
+      : '';
+
+  app.innerHTML = `
+    <main class="rh-main">${banner}${viewHtml()}</main>
+    ${dockHtml()}
+  `;
+};
+
+const toast = (message) => {
+  if (!state.root) return;
+  const node = document.createElement('div');
+  node.className = 'rh-toast';
+  node.textContent = message;
+  state.root.appendChild(node);
+  setTimeout(() => {
+    if (node.parentNode) node.parentNode.removeChild(node);
+  }, 2400);
+};
+
+const refresh = async () => {
+  if (state.loading) return;
+  if (!state.status || !state.status.available) return;
+
+  state.loading = true;
+  render();
+
+  try {
+    const result = await bridge.readDaily(30);
+    state.cache = normalizeCache(result);
+    await saveCache(state.roche, state.cache);
+    state.error = '';
+    if (!state.date) state.date = latestDate();
+  } catch (error) {
+    state.error = error && error.message ? error.message : '读取失败';
+  } finally {
+    state.loading = false;
+    render();
+  }
+};
+
+const scrollTop = () => {
+  const main = state.root && state.root.querySelector('.rh-main');
+  if (main) main.scrollTop = 0;
+};
+
+const onClick = async (event) => {
+  const target = event.target && event.target.closest ? event.target.closest('[data-act]') : null;
+  if (!target || !state.root || !state.root.contains(target)) return;
+
+  const act = target.dataset.act;
+  const value = target.dataset.value;
+
+  switch (act) {
+    case 'nav':
+      if (state.view === value) return;
+      state.view = value;
+      render();
+      scrollTop();
+      return;
+
+    case 'refresh':
+      if (!state.status || !state.status.available) {
+        toast('还没有可用的健康原生桥');
+        return;
+      }
+      await refresh();
+      return;
+
+    case 'metric':
+      state.metric = value;
+      render();
+      return;
+
+    case 'range':
+      state.range = Number(value) === 30 ? 30 : 7;
+      render();
+      return;
+
+    case 'date':
+      state.date = value;
+      render();
+      return;
+
+    case 'theme':
+      state.settings.theme = value;
+      await saveSettings(state.roche, state.settings);
+      render();
+      return;
+
+    case 'toggle-inject':
+      state.settings.inject = !state.settings.inject;
+      await saveSettings(state.roche, state.settings);
+      render();
+      toast(state.settings.inject ? '已开启健康概况注入' : '已关闭注入');
+      return;
+
+    case 'grant':
+      try {
+        await bridge.requestPermissions();
+        state.status = await bridge.probe();
+        toast(state.status.allGranted ? '已获得全部授权' : '授权已更新');
+        if (state.status.allGranted) await refresh();
+        else render();
+      } catch (error) {
+        toast(error && error.message ? error.message : '请求授权失败');
+      }
+      return;
+
+    case 'open-hc':
+      try {
+        await bridge.openHealthSettings();
+      } catch (error) {
+        toast('当前设备无法打开 Health Connect 设置');
+      }
+      return;
+
+    case 'go-settings':
+      state.view = 'settings';
+      render();
+      scrollTop();
+      return;
+
+    case 'clear-cache':
+      await clearCache(state.roche);
+      state.cache = null;
+      state.date = '';
+      render();
+      toast('本地缓存已清空');
+      return;
+
+    case 'export-csv':
+    case 'export-json':
+      if (!state.cache || !state.cache.days.length) {
+        toast('还没有可导出的数据');
+        return;
+      }
+      try {
+        const result = act === 'export-csv' ? await exportCsv(state.cache) : await exportJson(state.cache);
+        toast(`已导出到 ${result.location || '下载目录'}`);
+      } catch (error) {
+        toast(error && error.message ? error.message : '导出失败');
+      }
+      return;
+
+    default:
+      return;
+  }
+};
+
+const mount = async (container, roche) => {
+  state.container = container;
+  state.roche = roche;
+
+  const root = document.createElement('div');
+  root.className = ROOT;
+  root.dataset.theme = resolveTheme(state.settings.theme);
+  root.innerHTML = `<style>${css()}</style><div class="rh-app"></div>`;
+  container.appendChild(root);
+  state.root = root;
+
+  state.onClick = onClick;
+  root.addEventListener('click', state.onClick);
+
+  if (window.matchMedia) {
+    const query = window.matchMedia('(prefers-color-scheme: light)');
+    state.onSchemeChange = () => {
+      if (state.settings.theme === 'system') render();
+    };
+    if (query.addEventListener) query.addEventListener('change', state.onSchemeChange);
+  }
+
+  render();
+
+  state.settings = await loadSettings(roche);
+
+  const cached = await loadCache(roche);
+  if (cached) {
+    state.cache = cached;
+    state.date = latestDate();
+  }
+  render();
+
+  state.status = await bridge.probe();
+  render();
+
+  if (state.status.available && state.status.allGranted) {
+    await refresh();
+  }
+
+  if (state.timer) clearInterval(state.timer);
+  state.timer = setInterval(() => {
+    if (state.status && state.status.available) refresh();
+  }, REFRESH_INTERVAL);
+};
+
+const unmount = (container) => {
+  if (state.timer) {
+    clearInterval(state.timer);
+    state.timer = null;
+  }
+
+  if (window.matchMedia && state.onSchemeChange) {
+    const query = window.matchMedia('(prefers-color-scheme: light)');
+    if (query.removeEventListener) query.removeEventListener('change', state.onSchemeChange);
+  }
+
+  if (state.root && state.onClick) {
+    state.root.removeEventListener('click', state.onClick);
+  }
+
+  state.root = null;
+  state.roche = null;
+  state.container = null;
+  state.onClick = null;
+  state.onSchemeChange = null;
+
+  if (container) container.replaceChildren();
+};
+
+const register = () => {
+  if (!window.RochePlugin || typeof window.RochePlugin.register !== 'function') {
+    console.warn('[roche-health] 未检测到 RochePlugin 运行时，插件未注册');
+    return;
+  }
+
+  window.RochePlugin.register({
+    id: 'roche-health',
+    name: 'Roche 健康',
+    version: VERSION,
+    apps: [
+      {
+        id: 'roche-health-home',
+        name: '健康',
+        icon: 'heart',
+        iconImage: '',
+        mount,
+        unmount
+      }
+    ],
+    chat: {
+      scope: { conversationTypes: ['direct', 'group'] },
+      contextProvider: () => {
+        try {
+          return buildContext({ cache: state.cache, settings: state.settings });
+        } catch (error) {
+          return null;
+        }
+      },
+      tools: [
+        {
+          id: 'health_today',
+          description: '查询用户今天的健康数据（步数、睡眠、心率、血氧、体重）。仅在对话确实需要身体状态时调用。',
+          parameters: { type: 'object', properties: {} },
+          execute: () => {
+            try {
+              return buildSnapshot({ cache: state.cache });
+            } catch (error) {
+              return { available: false };
+            }
+          }
+        }
+      ]
+    }
+  });
+};
+
+register();
